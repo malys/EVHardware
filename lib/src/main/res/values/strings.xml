@@ -227,6 +227,7 @@
     <string name="act_set_variable_flag">Set a variable (true/false)</string>
     <string name="act_set_variable_number">Set a variable (number)</string>
     <string name="act_set_driver">Set the driver</string>
+    <string name="act_set_360_oem_exclusive">Take the cameras from the OEM 360 (MG4-360)</string>
     <string name="act_set_driver_hint">Driver name, e.g. Alice</string>
     <string name="act_media_control">Media control</string>
     <string name="media_play_pause">Play / pause</string>

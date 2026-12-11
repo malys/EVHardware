@@ -6,6 +6,13 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-11
+
+### Added
+
+- `ActionType.SET_360_OEM_EXCLUSIVE`: a local action that has MG4-360 take the cameras from the
+  OEM 360 screen, or give them back, through MG4-360's own broadcast. Firmware-independent.
+
 ## [1.23.0] - 2026-11-27
 
 ### Added

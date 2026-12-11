@@ -98,6 +98,7 @@
 | SET_VARIABLE_FLAG | — | — | — | — | — | — |
 | SET_VARIABLE_NUMBER | — | — | — | — | — | — |
 | SET_DRIVER | — | — | — | — | — | — |
+| SET_360_OEM_EXCLUSIVE | — | — | — | — | — | — |
 | MEDIA_CONTROL | — | — | — | — | — | — |
 | SET_BLUETOOTH | — | — | — | — | — | — |
 | SET_WIFI | — | — | — | — | — | — |

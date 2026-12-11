@@ -800,6 +800,15 @@ enum class ActionType(
         ValueSpec(ValueKind.TEXT, hintRes = R.string.act_set_driver_hint), bridgeAction = null
     ),
     /**
+     * Has MG4-360 (com.drivehub.kamera) take the cameras from the OEM 360 screen, or give them
+     * back: its Settings "Allow OEM" switch, inverted, set through the app's own broadcast.
+     * Nothing is written to the vehicle; an absent app leaves the broadcast unheard.
+     */
+    SET_360_OEM_EXCLUSIVE(
+        R.string.act_set_360_oem_exclusive, ActionGroup.SYSTEM,
+        ValueSpec.BOOL, bridgeAction = null
+    ),
+    /**
      * Play/pause, next or previous — sent to the source that is actually playing.
      *
      * Not a media key, which is the implementation this started as. The car publishes one
