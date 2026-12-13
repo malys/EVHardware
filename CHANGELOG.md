@@ -6,6 +6,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-12-13
+
 ### Changed
 
 - `ActionType.SET_360_OEM_EXCLUSIVE` is now the "MG4-360 camera" action: an enum of
