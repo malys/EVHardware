@@ -6,6 +6,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.26.0] - 2026-12-13
+
 ### Changed
 
 - `SaicRadio` drives **MG4Radio** when it is installed (recognised by its `radiodash.version`
