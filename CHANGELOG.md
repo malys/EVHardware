@@ -6,6 +6,14 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `SaicRadio` drives **MG4Radio** when it is installed (recognised by its `radiodash.version`
+  meta-data): play, pause, play/pause, next/previous (MG4Radio's favourites), band and the
+  radio screen go through `Mg4Radio`, its media session (`RadioMBService`) and its
+  `__ACTION_SET_BAND__` custom action, instead of the stock tuner service. MG4Radio has no
+  frequency command, so `tune` refuses while it is installed (`SaicRadio.usesMg4Radio`).
+
 ## [1.25.0] - 2026-12-13
 
 ### Changed

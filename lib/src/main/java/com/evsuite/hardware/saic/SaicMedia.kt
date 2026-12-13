@@ -32,7 +32,16 @@ object SaicRadio {
 
     val isAvailable: Boolean get() = service.isReady
 
-    fun connect(context: Context) = service.connect(context)
+    fun connect(context: Context) {
+        service.connect(context)
+        Mg4Radio.connect(context)
+    }
+
+    /**
+     * True when MG4Radio is installed: every command below then goes to it, never to the
+     * stock tuner service, which would change the station behind the radio the driver uses.
+     */
+    val usesMg4Radio: Boolean get() = Mg4Radio.isInstalled
 
     /**
      * Makes radio the current audio source, resuming the last station.
@@ -40,10 +49,10 @@ object SaicRadio {
      * `srcPlayRadio` rather than launching the activity: a rule that fires at ignition wants
      * the sound, not a screen thrown in front of whatever the driver was looking at.
      */
-    fun play(): Boolean = SaicAidl.callBoolean(service.binder(), DESCRIPTOR, TX_SRC_PLAY) ?: false
+    fun play(): Boolean = if (usesMg4Radio) Mg4Radio.play() else SaicAidl.callBoolean(service.binder(), DESCRIPTOR, TX_SRC_PLAY) ?: false
 
     /** Brings the radio screen up — separate, because it is a different intent entirely. */
-    fun openScreen(): Boolean =
+    fun openScreen(): Boolean = if (usesMg4Radio) Mg4Radio.openScreen() else
         SaicAidl.callBoolean(service.binder(), DESCRIPTOR, TX_START_ACTIVITY) ?: false
 
     /**
@@ -53,7 +62,7 @@ object SaicRadio {
      * abandons focus when it loses it, so whatever was playing before the radio took over
      * does not resume on its own. Silence is the most this service offers.
      */
-    fun pause(): Boolean = SaicAidl.callVoid(service.binder(), DESCRIPTOR, TX_SRC_PAUSE)
+    fun pause(): Boolean = if (usesMg4Radio) Mg4Radio.pause() else SaicAidl.callVoid(service.binder(), DESCRIPTOR, TX_SRC_PAUSE)
 
     /**
      * Tunes a frequency in kHz (FM 87500–108000), playing it or leaving it silent.
@@ -66,6 +75,7 @@ object SaicRadio {
      * forget: `andPlay = false` pauses the radio again as soon as it is tuned.
      */
     fun tune(band: Int, frequencyKhz: Int, andPlay: Boolean): Boolean {
+        if (usesMg4Radio) return false   // MG4Radio exposes no frequency command
         if (!SaicAidl.callVoid(service.binder(), DESCRIPTOR, TX_TUNE, band, frequencyKhz)) return false
         return if (andPlay) play() else pause()
     }
@@ -78,9 +88,9 @@ object SaicRadio {
      * nothing for a driver to type. Stepping needs neither, and the tuner's own list is
      * already the right one.
      */
-    fun nextStation(): Boolean = SaicAidl.callVoid(service.binder(), DESCRIPTOR, TX_NEXT)
+    fun nextStation(): Boolean = if (usesMg4Radio) Mg4Radio.next() else SaicAidl.callVoid(service.binder(), DESCRIPTOR, TX_NEXT)
 
-    fun previousStation(): Boolean = SaicAidl.callVoid(service.binder(), DESCRIPTOR, TX_PREVIOUS)
+    fun previousStation(): Boolean = if (usesMg4Radio) Mg4Radio.previous() else SaicAidl.callVoid(service.binder(), DESCRIPTOR, TX_PREVIOUS)
 
     /** What [playPause] did, or why it did nothing. */
     enum class ToggleResult {
@@ -137,7 +147,7 @@ object SaicRadio {
      * is **false while the radio plays**, its stream not being the music one. A play/pause
      * shortcut driven by it would send "play" to a radio that is already playing, forever.
      */
-    fun isPlaying(): Boolean? = currentStation()?.playing
+    fun isPlaying(): Boolean? = if (usesMg4Radio) Mg4Radio.isPlaying() else currentStation()?.playing
 
     /** What the tuner is on right now, or null when the question could not be put. */
     data class Tuned(val band: Int, val frequencyKhz: Int, val playing: Boolean)
@@ -207,6 +217,11 @@ object SaicRadio {
      */
     fun selectBand(band: Int, andPlay: Boolean = true): BandResult {
         if (!isKnownBand(band)) return BandResult.UNSUPPORTED_BAND
+        if (usesMg4Radio) {
+            if (!Mg4Radio.selectBand(band)) return BandResult.REFUSED
+            if (andPlay) Mg4Radio.play()
+            return BandResult.SWITCHED
+        }
         val current = currentStation() ?: return BandResult.STATE_UNKNOWN
         RadioBandMemory.remember(current.band, current.frequencyKhz)
         if (current.band == band) return BandResult.ALREADY_ON_BAND
