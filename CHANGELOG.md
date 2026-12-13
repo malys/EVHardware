@@ -6,6 +6,13 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `ActionType.SET_360_OEM_EXCLUSIVE` is now the "MG4-360 camera" action: an enum of
+  `Camera360Command` (OEM takeover, digital rear-view mirror, its cluster view, dashcam
+  continuous recording, camera release/resume, dashcam event, parking snapshot). Values start
+  at 1; `Camera360Command.fromLegacy` reads a 1.24.0 on/off rule, which stored 0.
+
 ## [1.24.0] - 2026-12-11
 
 ### Added

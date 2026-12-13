@@ -800,13 +800,14 @@ enum class ActionType(
         ValueSpec(ValueKind.TEXT, hintRes = R.string.act_set_driver_hint), bridgeAction = null
     ),
     /**
-     * Has MG4-360 (com.drivehub.kamera) take the cameras from the OEM 360 screen, or give them
-     * back: its Settings "Allow OEM" switch, inverted, set through the app's own broadcast.
-     * Nothing is written to the vehicle; an absent app leaves the broadcast unheard.
+     * Sends one [Camera360Command] to MG4-360 (com.drivehub.kamera) through the app's own
+     * broadcasts: OEM 360 takeover, digital rear-view mirror, its cluster view, dashcam and
+     * camera hand-off. Nothing is written to the vehicle; an absent app leaves it unheard.
+     * The name is kept from 1.24.0, when the action was the takeover switch alone.
      */
     SET_360_OEM_EXCLUSIVE(
         R.string.act_set_360_oem_exclusive, ActionGroup.SYSTEM,
-        ValueSpec.BOOL, bridgeAction = null
+        ValueSpec(ValueKind.ENUM, options = Camera360Command.OPTIONS), bridgeAction = null
     ),
     /**
      * Play/pause, next or previous — sent to the source that is actually playing.
@@ -921,4 +922,44 @@ object MediaCommand {
         EnumOption(NEXT, R.string.media_next),
         EnumOption(PREVIOUS, R.string.media_previous)
     )
+}
+
+/**
+ * What [ActionType.SET_360_OEM_EXCLUSIVE] asks MG4-360 to do.
+ *
+ * Values start at 1: a rule saved by 1.24.0, when the action was an on/off switch, stores 0
+ * and its meaning in the flag. [fromLegacy] reads such a rule.
+ */
+object Camera360Command {
+    const val TAKE_OVER = 1
+    const val GIVE_BACK = 2
+    const val REARVIEW_ON = 3
+    const val REARVIEW_OFF = 4
+    const val CLUSTER_VIEW_NORMAL = 5
+    const val CLUSTER_VIEW_WIDE = 6
+    const val DASHCAM_START = 7
+    const val DASHCAM_STOP = 8
+    const val RELEASE_CAMERAS = 9
+    const val RESUME_CAMERAS = 10
+    const val SAVE_DASHCAM_EVENT = 11
+    const val PARKING_SNAPSHOT = 12
+
+    val OPTIONS = listOf(
+        EnumOption(TAKE_OVER, R.string.cam360_take_over),
+        EnumOption(GIVE_BACK, R.string.cam360_give_back),
+        EnumOption(REARVIEW_ON, R.string.cam360_rearview_on),
+        EnumOption(REARVIEW_OFF, R.string.cam360_rearview_off),
+        EnumOption(CLUSTER_VIEW_NORMAL, R.string.cam360_cluster_normal),
+        EnumOption(CLUSTER_VIEW_WIDE, R.string.cam360_cluster_wide),
+        EnumOption(DASHCAM_START, R.string.cam360_dashcam_start),
+        EnumOption(DASHCAM_STOP, R.string.cam360_dashcam_stop),
+        EnumOption(RELEASE_CAMERAS, R.string.cam360_release_cameras),
+        EnumOption(RESUME_CAMERAS, R.string.cam360_resume_cameras),
+        EnumOption(SAVE_DASHCAM_EVENT, R.string.cam360_save_event),
+        EnumOption(PARKING_SNAPSHOT, R.string.cam360_parking_snapshot)
+    )
+
+    /** The command a stored rule means; a 1.24.0 rule (0) meant the takeover switch. */
+    fun fromLegacy(number: Int, flag: Boolean): Int =
+        if (number == 0) (if (flag) TAKE_OVER else GIVE_BACK) else number
 }
