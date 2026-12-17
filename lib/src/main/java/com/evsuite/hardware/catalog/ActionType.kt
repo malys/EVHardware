@@ -810,6 +810,16 @@ enum class ActionType(
         ValueSpec(ValueKind.ENUM, options = Camera360Command.OPTIONS), bridgeAction = null
     ),
     /**
+     * Turns Radio Dash (com.saicmotor.radio, the MG4Radio app) on or off as an installed app, so a
+     * driver profile can choose between it and the stock radio on firmware where the two cohabit
+     * badly. The package is fixed in the executor: the stock radio components are never touched.
+     * Nothing is written to the vehicle; an absent app is reported, not guessed at.
+     */
+    SET_RADIO_DASH_ENABLED(
+        R.string.act_set_radio_dash_enabled, ActionGroup.SYSTEM,
+        ValueSpec.BOOL, bridgeAction = null
+    ),
+    /**
      * Play/pause, next or previous — sent to the source that is actually playing.
      *
      * Not a media key, which is the implementation this started as. The car publishes one

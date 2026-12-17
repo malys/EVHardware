@@ -253,6 +253,7 @@ A reading the car does not answer makes the rule **not evaluable**: it does not 
 | Set a variable (number) | `SET_VARIABLE_NUMBER` | a variable name and a number | — | any |
 | Set the driver | `SET_DRIVER` | free text | — | any |
 | MG4-360 camera | `SET_360_OEM_EXCLUSIVE` | OEM 360 takeover on / off, digital rear-view mirror on / off, cluster rear view normal / wide, dashcam continuous start / stop, release / resume cameras, save dashcam event, parking snapshot | — | any |
+| Radio Dash (MG4Radio) on / off | `SET_RADIO_DASH_ENABLED` | on / off | — | any |
 | Media control | `MEDIA_CONTROL` | Play / pause, Next track, Previous track | — | any |
 | Bluetooth | `SET_BLUETOOTH` | on / off | — | any |
 | Wi-Fi | `SET_WIFI` | on / off | — | any |

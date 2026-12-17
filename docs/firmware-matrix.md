@@ -99,6 +99,7 @@
 | SET_VARIABLE_NUMBER | — | — | — | — | — | — |
 | SET_DRIVER | — | — | — | — | — | — |
 | SET_360_OEM_EXCLUSIVE | — | — | — | — | — | — |
+| SET_RADIO_DASH_ENABLED | — | — | — | — | — | — |
 | MEDIA_CONTROL | — | — | — | — | — | — |
 | SET_BLUETOOTH | — | — | — | — | — | — |
 | SET_WIFI | — | — | — | — | — | — |

@@ -73,7 +73,7 @@ class CatalogConsistencyTest {
             ActionType.ENABLE_RULE, ActionType.DISABLE_RULE, ActionType.MEDIA_CONTROL,
             ActionType.SET_BLUETOOTH, ActionType.SET_WIFI,
             ActionType.SET_VARIABLE_FLAG, ActionType.SET_VARIABLE_NUMBER,
-            ActionType.SET_DRIVER, ActionType.SET_360_OEM_EXCLUSIVE
+            ActionType.SET_DRIVER, ActionType.SET_360_OEM_EXCLUSIVE, ActionType.SET_RADIO_DASH_ENABLED
         )
 
         ActionType.entries.filterNot { it in localOnly }.forEach { type ->
@@ -90,7 +90,7 @@ class CatalogConsistencyTest {
             ActionType.ENABLE_RULE, ActionType.DISABLE_RULE, ActionType.MEDIA_CONTROL,
             ActionType.SET_BLUETOOTH, ActionType.SET_WIFI,
             ActionType.SET_VARIABLE_FLAG, ActionType.SET_VARIABLE_NUMBER,
-            ActionType.SET_DRIVER, ActionType.SET_360_OEM_EXCLUSIVE
+            ActionType.SET_DRIVER, ActionType.SET_360_OEM_EXCLUSIVE, ActionType.SET_RADIO_DASH_ENABLED
         ).forEach { type ->
             assertTrue(
                 "${type.name} ne touche pas le véhicule et ne doit pas avoir de bridgeAction",

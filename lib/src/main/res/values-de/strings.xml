@@ -206,6 +206,7 @@
     <string name="act_set_variable_number">Variable setzen (Zahl)</string>
     <string name="act_set_driver">Fahrer festlegen</string>
     <string name="act_set_360_oem_exclusive">MG4-360-Kamera</string>
+    <string name="act_set_radio_dash_enabled">Radio Dash (MG4Radio) an/aus</string>
     <string name="cam360_take_over">Kameras vom OEM-360 übernehmen</string>
     <string name="cam360_give_back">Kameras an das OEM-360 zurückgeben</string>
     <string name="cam360_rearview_on">Digitaler Rückspiegel an</string>

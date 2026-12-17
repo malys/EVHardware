@@ -206,6 +206,7 @@
     <string name="act_set_variable_number">Imposta una variabile (numero)</string>
     <string name="act_set_driver">Imposta il conducente</string>
     <string name="act_set_360_oem_exclusive">Telecamera MG4-360</string>
+    <string name="act_set_radio_dash_enabled">Radio Dash (MG4Radio) attiva/disattiva</string>
     <string name="cam360_take_over">Prendi le telecamere dal 360 OEM</string>
     <string name="cam360_give_back">Restituisci le telecamere al 360 OEM</string>
     <string name="cam360_rearview_on">Retrovisore digitale attivo</string>

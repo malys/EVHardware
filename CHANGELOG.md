@@ -6,6 +6,14 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-17
+
+### Added
+
+- `ActionType.SET_RADIO_DASH_ENABLED`: a local action that turns Radio Dash (MG4Radio,
+  `com.saicmotor.radio`) on or off as an installed app, to pick it or the stock radio per driver
+  profile. Firmware-independent; nothing is written to the vehicle.
+
 ## [1.26.0] - 2026-12-13
 
 ### Changed

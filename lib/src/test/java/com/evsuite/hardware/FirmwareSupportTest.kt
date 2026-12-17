@@ -70,7 +70,8 @@ class FirmwareSupportTest {
         ActionType.SET_VARIABLE_FLAG,
         ActionType.SET_VARIABLE_NUMBER,
         ActionType.SET_DRIVER,
-        ActionType.SET_360_OEM_EXCLUSIVE
+        ActionType.SET_360_OEM_EXCLUSIVE,
+        ActionType.SET_RADIO_DASH_ENABLED
     )
 
     @Test
