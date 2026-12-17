@@ -6,6 +6,15 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.27.1] - 2026-12-17
+
+### Fixed
+
+- `Mg4Radio.isRadioDash(info)`: Radio Dash is told apart from the stock radio by its
+  `radiodash.version` meta-data. On SWI69 and SWI165 R11 both are `com.saicmotor.radio`, so
+  `SET_RADIO_DASH_ENABLED` must never switch an app without it. On SWI68 the stock radio is a
+  separate app (`com.saicmotor.hmi.radio`) and the two cohabit.
+
 ## [1.27.0] - 2026-12-17
 
 ### Added
