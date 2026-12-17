@@ -3,6 +3,7 @@ package com.evsuite.hardware.saic
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.media.browse.MediaBrowser
 import android.media.session.MediaController
@@ -49,11 +50,17 @@ object Mg4Radio {
             val pm = appContext?.packageManager ?: return false
             return try {
                 val info = pm.getApplicationInfo(PACKAGE, PackageManager.GET_META_DATA)
-                info.enabled && info.metaData?.containsKey(VERSION_META) == true
+                info.enabled && isRadioDash(info)
             } catch (_: PackageManager.NameNotFoundException) {
                 false
             }
         }
+
+    /**
+     * Radio Dash and not the stock radio. Both can answer to [PACKAGE]; only MG4Radio carries
+     * `radiodash.version`. Read the info with [PackageManager.GET_META_DATA].
+     */
+    fun isRadioDash(info: ApplicationInfo): Boolean = info.metaData?.containsKey(VERSION_META) == true
 
     fun play(): Boolean = command("play") { it.transportControls.play() }
     fun pause(): Boolean = command("pause") { it.transportControls.pause() }

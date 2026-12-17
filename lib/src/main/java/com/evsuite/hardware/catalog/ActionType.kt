@@ -812,8 +812,10 @@ enum class ActionType(
     /**
      * Turns Radio Dash (com.saicmotor.radio, the MG4Radio app) on or off as an installed app, so a
      * driver profile can choose between it and the stock radio on firmware where the two cohabit
-     * badly. The package is fixed in the executor: the stock radio components are never touched.
-     * Nothing is written to the vehicle; an absent app is reported, not guessed at.
+     * badly. The package is fixed in the executor, and the stock radio shares its name: an app
+     * without Radio Dash's `radiodash.version` meta-data is never switched, the action reports
+     * unsupported. On SWI69 Radio Dash replaces the stock radio, so "off" leaves no radio app.
+     * Nothing is written to the vehicle.
      */
     SET_RADIO_DASH_ENABLED(
         R.string.act_set_radio_dash_enabled, ActionGroup.SYSTEM,
