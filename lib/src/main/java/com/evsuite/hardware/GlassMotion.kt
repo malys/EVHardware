@@ -241,7 +241,8 @@ object GlassMotion {
         if (!SaicVehicleControl.isGlassWritable) return null
         if (!VehicleWriteGate.allow("glass calibration")) return null
         val out = runOnCar(listOf(Move(window.area, open, GlassCalibration.MAX_MS)), proof, cancelled)
-        estimates[window.area] = if (out.cancelled) (if (open) 100 else 0) else null
+        // A tap can mean "at its stop" or "stop now": the position is not known either way.
+        estimates[window.area] = null
         AppLogger.i(TAG, "measure ${window.name} ${if (open) "open" else "close"}: $out")
         return if (out.cancelled && !out.failed) out.elapsedMs[window.area] else null
     }
