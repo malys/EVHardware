@@ -6,6 +6,39 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-23
+
+### Added
+
+- `GlassMotion` (CR-055): moves windows to a position. Each window is held with its
+  open/close command, the pulse repeated every 120 ms. Window `k` starts 270 ms after window
+  `k - 1` and writes only on its own 30 ms slot. A car sent four writes in one burst drops
+  part of them (behaviour reference: MG4Dash #253, SWI69). The driver's window stops when
+  its position reads the target. The other three go by time. The standstill gate is
+  re-checked before every pulse. On refusal every window gets STOP at once, and every
+  window gets STOP a second time in turn. `measure()` holds one window until the driver
+  taps, for calibration. Glass writes are serialized.
+- `GlassCalibration`: how long each window takes to open and to close. Default 5 s, range
+  1.5–15 s. A measured time gets a 500 ms margin. Loaded at `EVHardware.init`.
+- `VehicleEnums.WINDOW_COMMANDS` adds the part-way positions vent (10 %), 25 %, 50 % and
+  75 %, plus `windowTargetPercent()`. Closed (0) and open (1) keep their values, so a
+  saved rule keeps its meaning.
+- `VsmGlass.Command.DOWN`, `AUTO_DOWN` and `HELD`.
+
+### Changed
+
+- `GlassProbe` tries only the held commands (`UP`, `DOWN`). It used to sweep 0..7, so an
+  auto move could be recorded as the close command. A STOP does not end an auto move on the
+  driver's window.
+- `GlassEvidence.proof` ignores a proof that names anything but the held commands. A car
+  probed by an older version must run the probe again.
+
+### Removed
+
+- `SaicVehicleControl.setWindow` and `setAllWindows`: they wrote the four windows in one
+  burst. `GlassMotion.moveTo` replaces them. `SaicVehicleControl.writeWindow` is the raw,
+  ungated internal write it uses.
+
 ## [1.27.1] - 2026-12-17
 
 ### Fixed

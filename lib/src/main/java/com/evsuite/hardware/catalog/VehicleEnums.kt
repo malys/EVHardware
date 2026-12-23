@@ -159,10 +159,31 @@ object VehicleEnums {
     const val WINDOW_CLOSE = 0
     const val WINDOW_OPEN  = 1
 
+    /**
+     * Part-way positions (CR-055). The value IS the percent open; 0 and 1 keep their meaning
+     * so a rule saved before stays what it was. Approximate on the three windows without a
+     * position sensor: they are moved by time, from what this app last did with them.
+     */
+    const val WINDOW_VENT = 10
+    const val WINDOW_QUARTER = 25
+    const val WINDOW_HALF = 50
+    const val WINDOW_THREE_QUARTERS = 75
+
     val WINDOW_COMMANDS = listOf(
         EnumOption(WINDOW_CLOSE, R.string.window_close),
+        EnumOption(WINDOW_VENT, R.string.window_vent),
+        EnumOption(WINDOW_QUARTER, R.string.window_quarter),
+        EnumOption(WINDOW_HALF, R.string.window_half),
+        EnumOption(WINDOW_THREE_QUARTERS, R.string.window_three_quarters),
         EnumOption(WINDOW_OPEN, R.string.window_open)
     )
+
+    /** A window state as a target in percent: closed 0, open 100, a part-way value as is. */
+    fun windowTargetPercent(state: Int): Int = when (state) {
+        WINDOW_CLOSE -> 0
+        WINDOW_OPEN -> 100
+        else -> state.coerceIn(0, 100)
+    }
 
     /**
      * The tuner's bands, as `RadioType` numbers them.

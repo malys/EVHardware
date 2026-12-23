@@ -7,9 +7,9 @@ import kotlin.math.abs
 /**
  * Finds out which glass command opens a window and which closes it, by trying them.
  *
- * The window actions ship refused because nothing on the firmware says what the eight
- * commands in `0..`[SaicVehicleControl.WINDOW_COMMAND_MAX] do: the vendor service accepts a
- * value, drops what it does not like, and reports the same success either way. No amount of
+ * The window actions ship refused because nothing on the firmware says which command opens
+ * and which closes: the vendor service accepts a value, drops what it does not like, and
+ * reports the same success either way. Only the held switches in [CANDIDATES] are tried. No amount of
  * reading settles it. Sending one and watching the position read back does.
  *
  * ## What it does
@@ -39,6 +39,13 @@ object GlassProbe {
      * anything smaller than this would let noise pass for proof.
      */
     const val MOVEMENT_PERCENT = 3
+
+    /**
+     * The commands tried: the held switches only (CR-055). The probe once swept every value
+     * up to [SaicVehicleControl.WINDOW_COMMAND_MAX], which let an auto move — one a STOP does
+     * not end on the driver's window — be recorded as the close command.
+     */
+    val CANDIDATES: List<Int> = VsmGlass.Command.HELD
 
     /** Time given to a window to finish travelling before the position is read back. */
     const val SETTLE_MS = 3_000L
@@ -112,7 +119,7 @@ object GlassProbe {
         var close: Int? = null
 
         outer@ for (pass in 0..1) {
-            for (command in 0..SaicVehicleControl.WINDOW_COMMAND_MAX) {
+            for (command in CANDIDATES) {
                 if (open != null && close != null) break@outer
                 // A command already shown to move the glass has nothing left to tell us, and
                 // re-sending it would only travel the window again.

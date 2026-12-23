@@ -55,7 +55,18 @@ object GlassEvidence {
     )
 
     /** The proof for the firmware now running, or null while nothing has been observed. */
-    val proof: Proof? get() = cached?.takeIf { it.generation == FirmwareInfo.getGeneration().name }
+    val proof: Proof? get() = cached?.takeIf {
+        it.generation == FirmwareInfo.getGeneration().name && isHeld(it)
+    }
+
+    /**
+     * A proof naming anything but the held switches is ignored (CR-055): it was recorded by
+     * a probe that still swept the auto moves, and an auto move cannot be stopped. The probe
+     * has to run again; it no longer tries them.
+     */
+    internal fun isHeld(proof: Proof): Boolean =
+        proof.openCommand in VsmGlass.Command.HELD && proof.closeCommand in VsmGlass.Command.HELD &&
+            proof.openCommand != proof.closeCommand
 
     val isProven: Boolean get() = proof != null
 

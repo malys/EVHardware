@@ -178,6 +178,10 @@
     <string name="radio_band_dab">DAB</string>
     <string name="window_close">Closed</string>
     <string name="window_open">Open</string>
+    <string name="window_vent">Vent (10 %)</string>
+    <string name="window_quarter">25 % open</string>
+    <string name="window_half">Half open</string>
+    <string name="window_three_quarters">75 % open</string>
     <string name="value_radio_hint">e.g. 103.5 or AM 1080</string>
     <string name="act_navigate">Navigate to</string>
     <string name="act_ask_confirm">Ask for confirmation</string>

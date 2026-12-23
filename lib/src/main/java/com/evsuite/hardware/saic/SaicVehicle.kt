@@ -453,10 +453,8 @@ object SaicVehicleControl {
     /**
      * The four windows, each with the pair of codes that reads and moves it.
      *
-     * `setAllWindows` was here first and stays: closing the glass is one gesture, and asking
-     * a caller to make four calls for it would let three succeed and one be forgotten. This
-     * is the other half — a rule that vents the driver's window alone cannot be written with
-     * an all-or-nothing call.
+     * Moving them is [com.evsuite.hardware.GlassMotion]'s job: one window after the other,
+     * held, never in one burst (CR-055).
      */
     enum class Window(
         internal val readCode: Int,
@@ -471,7 +469,6 @@ object SaicVehicleControl {
     }
 
     private val WINDOW_READS = Window.entries.map { it.readCode }
-    private val WINDOW_WRITES = Window.entries.map { it.writeCode }
 
     val isAvailable: Boolean get() = binder() != null
 
@@ -496,23 +493,20 @@ object SaicVehicleControl {
         if (VsmGlass.isAvailable) VsmGlass.percent(window.area)
         else SaicAidl.callFloat(binder(), DESCRIPTOR, window.readCode)?.toInt()?.takeIf { it >= 0 }
 
+    /** True when some path can write the glass on this firmware: the VSM, else the hub. */
+    val isGlassWritable: Boolean get() = VsmGlass.isAvailable || binder() != null
+
     /**
-     * Sends one glass command to one window.
+     * One glass command to one window, once, with no gate and no hold.
      *
-     * [command] is a command in `0..`[WINDOW_COMMAND_MAX], **not** a position — see the class
-     * KDoc. A value outside that range is refused here and returns false: the service would
-     * accept the call and drop the value, which is indistinguishable from having moved.
-     *
-     * [VsmGlass.Command.UP] is held down rather than written once, because that is the only
-     * way it moves anything — see [holdWindow]. The hub path has no such notion and cannot
-     * acquire one: it is one write there whatever the value.
+     * [com.evsuite.hardware.GlassMotion] is the only caller: it gates every pulse itself and
+     * must still be able to send STOP after the gate refused, which a gated write could not.
+     * A command outside `0..`[WINDOW_COMMAND_MAX] is refused here rather than sent to be dropped.
      */
-    fun setWindow(window: Window, command: Int): Boolean {
+    internal fun writeWindow(window: Window, command: Int): Boolean {
         if (command !in 0..WINDOW_COMMAND_MAX) return false
-        if (!VsmGlass.isAvailable)
-            return SaicAidl.callVoid(binder(), DESCRIPTOR, window.writeCode, command.toFloat())
-        return if (command == VsmGlass.Command.UP) VsmGlass.hold(listOf(window.area), command)
-        else VsmGlass.send(listOf(window.area), command)
+        return if (VsmGlass.isAvailable) VsmGlass.write(window.area, command)
+        else SaicAidl.callVoid(binder(), DESCRIPTOR, window.writeCode, command.toFloat())
     }
 
     /**
@@ -531,25 +525,6 @@ object SaicVehicleControl {
     /** Each window individually, for the diagnostic — this is what confirms the scale. */
     fun windowPercents(): List<Float?> =
         WINDOW_READS.map { code -> SaicAidl.callFloat(binder(), DESCRIPTOR, code) }
-
-    /**
-     * Sends the same glass command to all four windows.
-     *
-     * @return true when every one of them was accepted.
-     */
-    fun setAllWindows(command: Int): Boolean {
-        if (command !in 0..WINDOW_COMMAND_MAX) return false
-        if (VsmGlass.isAvailable) {
-            val areas = Window.entries.map { it.area }
-            return if (command == VsmGlass.Command.UP) VsmGlass.hold(areas, command)
-            else VsmGlass.send(areas, command)
-        }
-        val value = command.toFloat()
-        // Every window attempted even if one refuses: three closed beats none closed, and
-        // the caller still learns that it was not complete.
-        return WINDOW_WRITES.map { code -> SaicAidl.callVoid(binder(), DESCRIPTOR, code, value) }
-            .all { it }
-    }
 
     fun doorsLocked(): Boolean? =
         doorLockState()

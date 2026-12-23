@@ -46,13 +46,20 @@ object VsmGlass {
      * the door switch performs, and only the trims whose motors carry a position sensor obey
      * it; [hold] works on both, so it is what a close falls back to.
      *
-     * No opening command is named here. Nothing on the head unit sends one, so any value
-     * written down would be a guess — [GlassProbe] finds them on the car instead.
+     * [DOWN] and [AUTO_DOWN] are leads from a community launcher (CR-055), not findings of
+     * this project: [GlassProbe] still decides on the car which command opens. The auto
+     * moves are never sent — a [STOP] does not end one on the driver's window, so a move
+     * started with it could not be stopped, not even when the car pulls away.
      */
     object Command {
         const val STOP = 0
         const val UP = 1
+        const val DOWN = 2
         const val AUTO_UP = 3
+        const val AUTO_DOWN = 4
+
+        /** The only commands a probe tries and a move sends: switches a STOP releases. */
+        val HELD: List<Int> = listOf(UP, DOWN)
     }
 
     private val INT = Int::class.javaPrimitiveType!!
@@ -192,7 +199,8 @@ object VsmGlass {
         return targets
     }
 
-    private fun write(area: Int, command: Int): Boolean {
+    /** One write, no gate: the caller gates — and a STOP must pass even when it refuses. */
+    internal fun write(area: Int, command: Int): Boolean {
         val vsm = EVHardware.vsmInstance() ?: return false
         val set = setter ?: return false
         return try {

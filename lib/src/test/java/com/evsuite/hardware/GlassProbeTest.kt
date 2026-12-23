@@ -51,11 +51,11 @@ class GlassProbeTest {
     fun `les deux sens sont trouves depuis une vitre fermee`() {
         // Depuis 0 %, la commande qui ferme ne bouge rien : sans seconde passe elle passerait
         // pour inerte, et l'action « fermer » resterait à jamais non prouvée.
-        val glass = FakeGlass(openCommand = 5, closeCommand = 2)
+        val glass = FakeGlass(openCommand = 2, closeCommand = 1)
         val result = probe(glass)
 
-        assertEquals(5, result.openCommand)
-        assertEquals(2, result.closeCommand)
+        assertEquals(2, result.openCommand)
+        assertEquals(1, result.closeCommand)
         assertTrue(result.proven)
         assertNull(result.refusal)
         // Repartie de 0 %, la vitre doit y revenir : une sonde qui laisse la vitre ouverte
@@ -66,15 +66,25 @@ class GlassProbeTest {
 
     @Test
     fun `une commande deja classee n'est pas renvoyee`() {
-        val glass = FakeGlass(openCommand = 0, closeCommand = 1)
+        val glass = FakeGlass(openCommand = 1, closeCommand = 2)
         val result = probe(glass)
 
-        assertEquals(0, result.openCommand)
-        assertEquals(1, result.closeCommand)
-        // 0 ouvre, 1 referme, les deux sens sont connus : la sonde s'arrête là, plus une
-        // remise en place. Rien au-delà de la commande 1 ne doit avoir été envoyé.
-        assertEquals(listOf(0, 1), glass.sent.take(2))
-        assertTrue(glass.sent.none { it > 1 })
+        assertEquals(1, result.openCommand)
+        assertEquals(2, result.closeCommand)
+        // 1 ouvre, 2 referme : les deux sens sont connus dès la première passe, la vitre est
+        // revenue où elle était, rien d'autre n'est envoyé.
+        assertEquals(listOf(1, 2), glass.sent)
+    }
+
+    @Test
+    fun `seules les commandes maintenues sont essayees`() {
+        // CR-055 : une montée ou descente auto (3, 4) n'est pas arrêtée par STOP sur la vitre
+        // conducteur. La sonde ne doit jamais l'envoyer, même sur une vitre qui y obéirait.
+        val glass = FakeGlass(openCommand = VsmGlass.Command.AUTO_DOWN, closeCommand = VsmGlass.Command.AUTO_UP)
+        val result = probe(glass)
+
+        assertEquals(GlassProbe.Refusal.NOTHING_MOVED, result.refusal)
+        assertTrue(glass.sent.all { it in VsmGlass.Command.HELD })
     }
 
     @Test
@@ -86,17 +96,17 @@ class GlassProbeTest {
         assertNull(result.closeCommand)
         assertEquals(GlassProbe.Refusal.NOTHING_MOVED, result.refusal)
         assertFalse(result.proven)
-        // Les huit commandes, deux fois : la seconde passe ne peut être sautée sur la foi de
+        // Les deux commandes, deux fois : la seconde passe ne peut être sautée sur la foi de
         // la première, qui ne voit pas les fermetures.
-        assertEquals(16, glass.sent.size)
+        assertEquals(4, glass.sent.size)
     }
 
     @Test
     fun `un seul sens trouve n'est pas une preuve`() {
-        val glass = FakeGlass(openCommand = 3, closeCommand = 99)
+        val glass = FakeGlass(openCommand = 2, closeCommand = 99)
         val result = probe(glass)
 
-        assertEquals(3, result.openCommand)
+        assertEquals(2, result.openCommand)
         assertNull(result.closeCommand)
         assertEquals(GlassProbe.Refusal.ONE_DIRECTION_ONLY, result.refusal)
         // Rien ne peut refermer la vitre : il faut le dire, pas laisser croire au contraire.
@@ -105,7 +115,7 @@ class GlassProbeTest {
 
     @Test
     fun `la voiture qui repart interrompt la sonde`() {
-        val glass = FakeGlass(openCommand = 5, closeCommand = 2)
+        val glass = FakeGlass(openCommand = 2, closeCommand = 1)
         var checks = 0
         // Arrêtée pour la lecture initiale et la première commande, puis en mouvement.
         val result = probe(glass, stopped = { checks++ < 2 })
@@ -116,7 +126,7 @@ class GlassProbeTest {
 
     @Test
     fun `contact coupe, aucune commande n'est envoyee`() {
-        val glass = FakeGlass(openCommand = 5, closeCommand = 2)
+        val glass = FakeGlass(openCommand = 2, closeCommand = 1)
         val result = probe(glass, ignitionRun = { false })
 
         assertEquals(GlassProbe.Refusal.IGNITION_NOT_RUN, result.refusal)
@@ -125,7 +135,7 @@ class GlassProbeTest {
 
     @Test
     fun `une position illisible arrete tout`() {
-        val glass = FakeGlass(openCommand = 5, closeCommand = 2).apply { readable = false }
+        val glass = FakeGlass(openCommand = 2, closeCommand = 1).apply { readable = false }
         val result = probe(glass)
 
         assertEquals(GlassProbe.Refusal.UNREADABLE, result.refusal)

@@ -322,7 +322,7 @@ class CatalogConsistencyTest {
             assertTrue("${it.name} must take the standstill gate", it.gated)
             assertEquals("${it.name} asks for a state", ValueKind.ENUM, it.spec.kind)
             assertEquals(
-                "${it.name} offers exactly open and closed",
+                "${it.name} offers the window states",
                 VehicleEnums.WINDOW_COMMANDS, it.spec.options
             )
             // No current value to open the editor on: the reading is a position and the
@@ -352,11 +352,14 @@ class CatalogConsistencyTest {
         // from one car and imported on another must not carry the first car's command codes.
         assertEquals(0, VehicleEnums.WINDOW_CLOSE)
         assertEquals(1, VehicleEnums.WINDOW_OPEN)
-        assertEquals(2, VehicleEnums.WINDOW_COMMANDS.size)
+        // CR-055: the part-way positions are percents, nothing the vendor service would read.
         assertEquals(
-            setOf(VehicleEnums.WINDOW_CLOSE, VehicleEnums.WINDOW_OPEN),
-            VehicleEnums.WINDOW_COMMANDS.map { it.value }.toSet()
+            listOf(0, 10, 25, 50, 75, 1),
+            VehicleEnums.WINDOW_COMMANDS.map { it.value }
         )
+        assertEquals(0, VehicleEnums.windowTargetPercent(VehicleEnums.WINDOW_CLOSE))
+        assertEquals(100, VehicleEnums.windowTargetPercent(VehicleEnums.WINDOW_OPEN))
+        assertEquals(25, VehicleEnums.windowTargetPercent(VehicleEnums.WINDOW_QUARTER))
     }
 
     @Test
