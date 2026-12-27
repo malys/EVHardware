@@ -105,4 +105,19 @@ class TripJoinTest {
         outsideTempCelsius = 12f, cabinTempCelsius = 21f, batteryTempCelsius = 24f,
         climatePowerOn = true, climateAcOn = false, climateFanLevel = 3,
     )
+
+    @Test fun `the eco measurements of both halves are kept`() {
+        fun half(start: Long) = StoredTrip(trip(start, start + minute, 80f, 79f).copy(
+            slowedKmh = 10.0, slowedFirmKmh = 1.0, gainedKmh = 12.0, gainedFirmKmh = 2.0,
+            fastKm = 5.0, fastExcessKmhKm = 3.0, brakingDemandKwh = 0.4, brakingRecoveredKwh = 0.2,
+            gradeKwh = -0.1, speedSquaredKm = 9_000.0,
+        ))
+        val joined = TripJoin.join(half(0L), half(2 * minute)).summary
+        assertEquals(20.0, joined.slowedKmh!!, 1e-9)
+        assertEquals(4.0, joined.gainedFirmKmh!!, 1e-9)
+        assertEquals(10.0, joined.fastKm!!, 1e-9)
+        assertEquals(0.4, joined.brakingRecoveredKwh!!, 1e-9)
+        assertEquals(-0.2, joined.gradeKwh!!, 1e-9)
+        assertEquals(18_000.0, joined.speedSquaredKm!!, 1e-9)
+    }
 }

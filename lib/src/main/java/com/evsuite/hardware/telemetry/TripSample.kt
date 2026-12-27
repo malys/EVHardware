@@ -32,6 +32,12 @@ data class TripSample(
      */
     val driveModeRaw: Int? = null,
     val regenLevelRaw: Int? = null,
+    /**
+     * As [EnergySnapshot] carries them, and written only where the place changes: the history
+     * file is bounded, and [KnownRoutes.trace] carries the last one forward.
+     */
+    val latE2: Int? = null,
+    val lonE2: Int? = null,
 ) {
     companion object {
         fun of(snapshot: EnergySnapshot) = TripSample(
@@ -48,6 +54,8 @@ data class TripSample(
             widestWindowPercent = snapshot.widestWindowPercent,
             driveModeRaw = snapshot.driveModeRaw,
             regenLevelRaw = snapshot.regenLevelRaw,
+            latE2 = snapshot.latE2,
+            lonE2 = snapshot.lonE2,
         )
     }
 }
@@ -80,7 +88,14 @@ class TripSampleTrack(
         if (samples.size >= maxSamples) decimate()
     }
 
-    fun samples(): List<TripSample> = samples.toList()
+    fun samples(): List<TripSample> {
+        var latE2: Int? = null
+        var lonE2: Int? = null
+        return samples.map { sample ->
+            if (sample.latE2 == latE2 && sample.lonE2 == lonE2) sample.copy(latE2 = null, lonE2 = null)
+            else sample.also { latE2 = it.latE2 ?: latE2; lonE2 = it.lonE2 ?: lonE2 }
+        }
+    }
 
     /**
      * Halves the track in place and doubles the interval, keeping first and last.

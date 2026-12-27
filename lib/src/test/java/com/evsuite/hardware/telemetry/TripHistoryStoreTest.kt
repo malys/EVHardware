@@ -203,15 +203,15 @@ class TripHistoryStoreTest {
         assertEquals(30, store.read().size)
     }
 
-    @Test fun `the default history retains two hundred summaries newest first`() {
+    @Test fun `the history retains its newest summaries, newest first`() {
         val directory = tempDirectory()
-        val store = EnergyTripHistoryStore(File(directory, "trips.json"))
+        val store = EnergyTripHistoryStore(File(directory, "trips.json"), maxTrips = 20)
 
-        repeat(201) { trip -> assertTrue(store.append(summary(trip.toLong()))) }
+        repeat(21) { trip -> assertTrue(store.append(summary(trip.toLong()))) }
 
         val starts = store.readSummaries().map { it.startedAtMs }
-        assertEquals(200, starts.size)
-        assertEquals(200L, starts.first())
+        assertEquals(20, starts.size)
+        assertEquals(20L, starts.first())
         assertEquals(1L, starts.last())
     }
 

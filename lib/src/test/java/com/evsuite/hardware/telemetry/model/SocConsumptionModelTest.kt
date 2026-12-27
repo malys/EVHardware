@@ -2,8 +2,10 @@ package com.evsuite.hardware.telemetry.model
 
 import com.evsuite.hardware.FirmwareInfo
 import com.evsuite.hardware.VehicleSpeedEvidence
+import com.evsuite.hardware.telemetry.EnergyTripHistoryStore
 import com.evsuite.hardware.telemetry.EnergyTripSummary
 import com.evsuite.hardware.telemetry.StoredTrip
+import com.evsuite.hardware.telemetry.TripJoin
 import com.evsuite.hardware.telemetry.TripSample
 import com.evsuite.hardware.telemetry.UnavailableReason
 import org.junit.Assert.assertEquals
@@ -11,6 +13,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 class SocConsumptionModelTest {
 
@@ -117,6 +121,43 @@ class SocConsumptionModelTest {
             SocConsumptionFitResult.Unavailable(UnavailableReason.INSUFFICIENT_SAMPLES),
             result,
         )
+    }
+
+    @Test
+    fun `a history whose tracks were all evicted still teaches what it learned`() {
+        val file = File(Files.createTempDirectory("memory").toFile(), "trips.json")
+        // Room for no track at all: the four drives of 40 KB each are down to their segments.
+        val store = EnergyTripHistoryStore(file, maxBytes = 8_000)
+        history().forEach { assertTrue(store.append(it.summary, it.samples!!)) }
+        val kept = store.read()
+        assertTrue(kept.all { it.samples == null && it.segments != null })
+
+        val whole = (SocConsumptionFitter().fit(history(), generation) as SocConsumptionFitResult.Ready).model
+        val memory = (SocConsumptionFitter().fit(kept, generation) as SocConsumptionFitResult.Ready).model
+        assertEquals(whole.segmentCount, memory.segmentCount)
+        for ((speed, temp) in listOf(90.0 to 20.0, 130.0 to 0.0, 110.0 to 10.0)) {
+            assertEquals(whole.predict(speed, temp).value!!, memory.predict(speed, temp).value!!, 0.3)
+        }
+        // A joined trip keeps the half that still has its track and the half that does not.
+        val joined = TripJoin.join(kept.last(), history()[1])
+        assertEquals(
+            SocConsumptionFitter().segments(listOf(kept.last(), history()[1]), generation).size,
+            SocConsumptionFitter().segments(listOf(joined), generation).size,
+        )
+    }
+
+    @Test
+    fun `a broken memory is skipped, not guessed at`() {
+        val trip = trip(drive(90.0, 20.0, 16.0)).copy(samples = null, segments = "5.00,90.0,20.0,1.00;x;5,90,NaN,1;1,2")
+        assertEquals(1, SocConsumptionFitter().segments(listOf(trip), generation).size)
+    }
+
+    @Test
+    fun `leaving one trip out is the fit on the others`() {
+        val trips = history() + trip(drive(110.0, 10.0, 60.0, startAtMs = 400_000_000L))
+        val without = SocConsumptionFitter().fitWithout(trips, generation)
+        assertEquals(SocConsumptionFitter().fit(trips.dropLast(1), generation), without(trips.last()))
+        assertTrue(SocConsumptionFitter().fit(trips, generation) != without(trips.last()))
     }
 
     @Test

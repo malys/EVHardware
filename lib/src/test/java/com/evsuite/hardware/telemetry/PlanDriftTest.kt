@@ -153,4 +153,19 @@ class PlanDriftTest {
         assertEquals(0.22, effective.percentPerKm, 1e-9)
         assertEquals(0.025, effective.uncertaintyPercentPerKm, 1e-9)
     }
+
+    @Test
+    fun `a road costed stretch by stretch is judged on its own arrival, not on the easy start`() {
+        // A tenth of a percent a kilometre so far where the plan averages two: the even rate
+        // promises plenty, the costed road says the climb is still to come.
+        val soc = socAfter(100.0, 0.10)
+        val even = PlanDrift.check(plan, 100.0, soc) as PlanDrift.Verdict.Holding
+        val road = PlanDrift.Road(10.0, RouteForecast.Arrival(20.0, 4.0))
+        val costed = PlanDrift.check(plan, 100.0, soc, road = road) as PlanDrift.Verdict.Holding
+        assertTrue(even.reading.arrivalPercent > 40.0)
+        assertEquals(20.0, costed.reading.arrivalPercent, 1e-9)
+        // Costing more than that stretch was planned at, and ending under the reserve, is short.
+        val short = PlanDrift.Road(5.0, RouteForecast.Arrival(2.0, 1.0))
+        assertTrue(PlanDrift.check(plan, 100.0, soc, road = short) is PlanDrift.Verdict.Short)
+    }
 }

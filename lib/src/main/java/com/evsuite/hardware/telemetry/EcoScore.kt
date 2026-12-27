@@ -42,12 +42,15 @@ data class EcoScore(
             // scored 100 on smoothness alone and counted in the average, the record and the run
             // like a 250 km drive (2026-10-26/29 history).
             val distanceKm = summary.recordedDistanceKm?.takeIf { it >= MIN_DISTANCE_KM } ?: return null
-            val anticipation = share(summary.slowedFirmKmh, summary.slowedKmh, MIN_SPEED_CHANGE_KMH)
+            // On a motorway a speed that hardly changes is the gentlest driving there is, not a
+            // missing measurement: without it the score there was the consumption alone.
+            val motorway = (summary.fastKm ?: 0.0) >= MIN_FAST_KM
+            val anticipation = share(summary.slowedFirmKmh, summary.slowedKmh, MIN_SPEED_CHANGE_KMH, motorway)
                 ?.let { scale(it, best = 0.0, worst = FIRM_SHARE_AT_ZERO) }
                 ?: summary.harshBrakings?.takeIf { summary.slowedKmh == null }?.let { brakings ->
                     scale(brakings / distanceKm * PER_10_KM, best = 0.0, worst = BRAKINGS_PER_10_KM_AT_ZERO)
                 }
-            val smoothness = share(summary.gainedFirmKmh, summary.gainedKmh, MIN_SPEED_CHANGE_KMH)
+            val smoothness = share(summary.gainedFirmKmh, summary.gainedKmh, MIN_SPEED_CHANGE_KMH, motorway)
                 ?.let { scale(it, best = 0.0, worst = FIRM_SHARE_AT_ZERO) }
                 ?: summary.harshMs?.takeIf { summary.gainedKmh == null }?.let { harsh ->
                     summary.movingMs?.takeIf { it >= MIN_MOVING_MS }?.let { moving ->
@@ -74,10 +77,13 @@ data class EcoScore(
             return EcoScore(total.roundToInt(), anticipation, smoothness, efficiency, speed, regeneration)
         }
 
-        /** [part] over [whole] in percent, or null below [minWhole] where one event is the whole trip. */
-        private fun share(part: Double?, whole: Double?, minWhole: Double): Double? {
-            if (part == null || whole == null || whole < minWhole) return null
-            return (part / whole * PERCENT).coerceIn(0.0, PERCENT)
+        /**
+         * [part] over [whole] in percent, or null below [minWhole] where one event is the whole
+         * trip. With [steady] a small [whole] is itself the answer, and counts as [minWhole].
+         */
+        private fun share(part: Double?, whole: Double?, minWhole: Double, steady: Boolean = false): Double? {
+            if (part == null || whole == null || (whole < minWhole && !steady)) return null
+            return (part / maxOf(whole, minWhole) * PERCENT).coerceIn(0.0, PERCENT)
         }
 
         /** 100 at [best], 0 at [worst], straight in between and clamped outside. */

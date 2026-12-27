@@ -1,5 +1,6 @@
 package com.evsuite.hardware.telemetry
 
+import com.evsuite.hardware.telemetry.model.SocConsumptionFitter
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.File
@@ -9,7 +10,16 @@ import java.io.FileOutputStream
 data class StoredTrip(
     val summary: EnergyTripSummary,
     val samples: List<TripSample>? = null,
+    /**
+     * What the charge model learns from a track, kept once the track itself is dropped
+     * ([SocConsumptionFitter.digest]): a winter still teaches the model in summer. Text, not a list of
+     * objects, so no app has to name one more class in its R8 rules.
+     */
+    val segments: String? = null,
 )
+
+internal fun joinSegments(a: String?, b: String?): String? =
+    listOfNotNull(a, b).joinToString(";").takeIf { it.isNotEmpty() }
 
 /**
  * The history file's envelope.
@@ -34,7 +44,7 @@ data class TripHistoryFile(
  *  • at most [maxTrips] trips, newest first;
  *  • at most [maxBytes] on disk, reached by dropping sample tracks oldest-first — a trip
  *    keeps its totals even when its track is evicted, because the totals are what the driver
- *    reads and the track is what a model would like;
+ *    reads, and what the charge model learns from the track stays with them;
  *  • only then, if a single trip still does not fit, by dropping the oldest trips.
  *
  * A file this build cannot read is quarantined rather than deleted. It is the only copy of
@@ -42,8 +52,8 @@ data class TripHistoryFile(
  */
 class EnergyTripHistoryStore(
     private val target: File,
-    private val maxTrips: Int = 200,
-    private val maxBytes: Int = 2 * 1024 * 1024,
+    private val maxTrips: Int = MAX_TRIPS,
+    private val maxBytes: Int = MAX_BYTES,
     private val gson: Gson = Gson(),
 ) {
     /** Trips with whatever tracks survived eviction, newest first. */
@@ -169,7 +179,7 @@ class EnergyTripHistoryStore(
      * The envelope is `{...,"trips":[t1,t2,...]}`, so its size is the empty envelope plus every
      * trip's own JSON plus one comma between each pair. Keeping that arithmetic lets eviction
      * subtract as it goes. Measuring the whole file again after every dropped track re-encoded
-     * a graph of up to two hundred trips and four thousand samples each, once per step, on the
+     * a graph of hundreds of trips and up to four thousand samples each, once per step, on the
      * path that ends a drive.
      */
     private fun bound(trips: List<StoredTrip>): List<StoredTrip> {
@@ -181,7 +191,12 @@ class EnergyTripHistoryStore(
         while (total > maxBytes) {
             val oldest = candidate.indexOfLast { it.samples != null }
             if (oldest < 0) break
-            val stripped = candidate[oldest].copy(samples = null)
+            val stripped = candidate[oldest].let {
+                it.copy(
+                    samples = null,
+                    segments = joinSegments(it.segments, SocConsumptionFitter().digest(it.samples.orEmpty())),
+                )
+            }
             candidate[oldest] = stripped
             sizes[oldest] = sizeOf(stripped)
             total = totalOf(sizes)
@@ -205,13 +220,19 @@ class EnergyTripHistoryStore(
     private fun sizeOf(trip: StoredTrip): Int =
         gson.toJson(trip).toByteArray(Charsets.UTF_8).size
 
-    private companion object {
+    companion object {
+        /** More than a year at two or three drives a day: this winter next to last summer. */
+        const val MAX_TRIPS = 1_000
+
+        /** About 700 KB of totals when full; the rest is tracks. */
+        const val MAX_BYTES = 3 * 1024 * 1024
+
         /**
          * Every read-modify-write of every instance. The service saves a trip on its sampler
          * thread while the history screens delete on their own, each with its own store on the
          * same file: without one lock, the last writer silently undid the other.
          */
-        val WRITE_LOCK = Any()
+        private val WRITE_LOCK = Any()
     }
 
     private fun write(file: TripHistoryFile): Boolean {

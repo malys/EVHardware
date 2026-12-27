@@ -73,9 +73,19 @@ object TripJoin {
             harshBrakings = sum(a.harshBrakings, b.harshBrakings),
             driveModeRaw = longer.driveModeRaw ?: a.driveModeRaw ?: b.driveModeRaw,
             regenLevelRaw = longer.regenLevelRaw ?: a.regenLevelRaw ?: b.regenLevelRaw,
+            slowedKmh = sum(a.slowedKmh, b.slowedKmh),
+            slowedFirmKmh = sum(a.slowedFirmKmh, b.slowedFirmKmh),
+            gainedKmh = sum(a.gainedKmh, b.gainedKmh),
+            gainedFirmKmh = sum(a.gainedFirmKmh, b.gainedFirmKmh),
+            fastKm = sum(a.fastKm, b.fastKm),
+            fastExcessKmhKm = sum(a.fastExcessKmhKm, b.fastExcessKmhKm),
+            brakingDemandKwh = sum(a.brakingDemandKwh, b.brakingDemandKwh),
+            brakingRecoveredKwh = sum(a.brakingRecoveredKwh, b.brakingRecoveredKwh),
+            gradeKwh = sum(a.gradeKwh, b.gradeKwh),
+            speedSquaredKm = sum(a.speedSquaredKm, b.speedSquaredKm),
         )
         val samples = earlier.samples.orEmpty() + later.samples.orEmpty()
-        return StoredTrip(summary, samples.takeIf { it.isNotEmpty() })
+        return StoredTrip(summary, samples.takeIf { it.isNotEmpty() }, joinSegments(earlier.segments, later.segments))
     }
 
     /** Two evidences agree when they are equal or one of them was never recorded. */

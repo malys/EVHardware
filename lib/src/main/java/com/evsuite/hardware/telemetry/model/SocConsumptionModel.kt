@@ -146,10 +146,27 @@ class SocConsumptionFitter(
             if (!usable(trip, generation)) continue
             track.clear()
             collect(trip.samples.orEmpty(), track)
+            trip.segments?.let { track += read(it) }
             track.mapTo(segments) { it.copy(trip = index) }
             if (segments.size >= maxSegments) break
         }
         return segments
+    }
+
+    /** The segments of a track about to be dropped, as `km,km/h,°C,%` a segment; null when it yields none. */
+    fun digest(samples: List<TripSample>): String? = ArrayList<Segment>().also { collect(samples, it) }
+        .joinToString(";") {
+            String.format(
+                Locale.ROOT, "%.2f,%.1f,%.1f,%.2f",
+                it.distanceKm, it.meanSpeedKmh, it.meanOutsideTempCelsius, it.socDropPercent,
+            )
+        }.takeIf { it.isNotEmpty() }
+
+    /** [digest] read back; a segment this build cannot read is skipped, never guessed at. */
+    private fun read(digest: String): List<Segment> = digest.split(';').mapNotNull { text ->
+        val field = text.split(',').mapNotNull { it.toDoubleOrNull()?.takeIf(Double::isFinite) }
+        if (field.size != 4 || field[0] < MIN_SEGMENT_KM || field[3] <= 0.0) null
+        else Segment(field[0], field[1], field[2], field[3])
     }
 
     /**
@@ -215,7 +232,24 @@ class SocConsumptionFitter(
     fun fit(
         trips: List<StoredTrip>,
         generation: FirmwareInfo.Gen = FirmwareInfo.getGeneration(),
-    ): SocConsumptionFitResult {
+    ): SocConsumptionFitResult = fitSegments(segments(trips, generation), generation)
+
+    /**
+     * [fit] on every trip but the one asked for. The tracks are read once for all of them: judging a
+     * year of trips one by one would otherwise read the whole history as many times.
+     */
+    fun fitWithout(
+        trips: List<StoredTrip>,
+        generation: FirmwareInfo.Gen = FirmwareInfo.getGeneration(),
+    ): (StoredTrip) -> SocConsumptionFitResult {
+        val all = segments(trips, generation)
+        return { left ->
+            val at = trips.indexOfFirst { it === left }
+            fitSegments(all.filter { it.trip != at }, generation)
+        }
+    }
+
+    private fun fitSegments(segments: List<Segment>, generation: FirmwareInfo.Gen): SocConsumptionFitResult {
         if (generation == FirmwareInfo.Gen.UNKNOWN) {
             return SocConsumptionFitResult.Unavailable(UnavailableReason.UNSUPPORTED_FIRMWARE)
         }
@@ -223,7 +257,6 @@ class SocConsumptionFitter(
         // be exercised on the JVM. A correctness gate that only runs on a car is untested.
         val evidence = VehicleSpeedEvidence(generation, VehicleSpeedEvidence.CURRENT)
 
-        val segments = collectAll(trips, generation)
         if (segments.size < MIN_SEGMENTS) {
             return SocConsumptionFitResult.Unavailable(UnavailableReason.INSUFFICIENT_SAMPLES)
         }

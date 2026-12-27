@@ -192,4 +192,62 @@ class EcoCriteriaTest {
         assertNull(EcoDrivingMonitor.kwhPerSocPercent(trips.take(3)))
         assertNotNull(EcoDrivingMonitor.kwhPerSocPercent(trips + motorway(null, null)))
     }
+
+    // --- What the road costs is not the driver's ---
+
+    private val roadModel = SocConsumptionModel(
+        speedEvidence = speedEvidence,
+        rollingPercentPer100Km = 10.0,
+        aeroPercentPer100KmPerSpeedSquared = 0.0008,
+        thermalPercentPer100KmPerDegree = 0.0,
+        residualRmsePercentPer100Km = 0.5,
+        segmentCount = SocConsumptionFitter.MIN_SEGMENTS,
+        envelope = EnergyModelEnvelope(20.0, 160.0, -10.0, 35.0),
+    )
+
+    /** 100 km at 100 km/h: 18 % on the flat. */
+    private fun hundredKm(spent: Float, gradeKwh: Double? = null, speedSquaredKm: Double? = null) = summary().copy(
+        endedAtMs = 3_600_000L, durationMs = 3_600_000L, distanceKm = 100.0,
+        startSocPercent = 90f, endSocPercent = 90f - spent, speedEvidence = speedEvidence,
+        gradeKwh = gradeKwh, speedSquaredKm = speedSquaredKm,
+    )
+
+    private fun band(trip: EnergyTripSummary) =
+        EcoDrivingMonitor().verdict(roadModel, trip, 20f, generation, kwhPerSocPercent = 0.6).band.value
+
+    @Test fun `a climb raises what is expected instead of lowering the verdict`() {
+        assertEquals(EcoBand.WORSE, band(hundredKm(spent = 23f)))
+        // 3 kWh of climb is five points of a 0,6 kWh point.
+        assertEquals(EcoBand.TYPICAL, band(hundredKm(spent = 23f, gradeKwh = 3.0)))
+        assertEquals(EcoBand.WORSE, band(hundredKm(spent = 18f, gradeKwh = -3.0)))
+    }
+
+    @Test fun `a town leg before a motorway one is not heavy driving`() {
+        // Half at 60, half at 140: the air costs what 11 600 does, not what 100 squared does.
+        assertEquals(EcoBand.WORSE, band(hundredKm(spent = 19.3f)))
+        assertEquals(EcoBand.TYPICAL, band(hundredKm(spent = 19.3f, speedSquaredKm = 1_160_000.0)))
+    }
+
+    @Test fun `the accumulator hands both over, and a window is what was driven since`() {
+        val trip = EnergyTripAccumulator(0L, 80f)
+        fun drive(seconds: IntRange, climb: Boolean) = seconds.forEach { second ->
+            trip.add(snapshot(second * 1_000L, 100f, 10f).copy(altitudeMetres = if (climb) (second - 600) / 6f else 0f))
+        }
+        drive(0..600, climb = false)
+        val flat = trip.snapshot(600_000L)
+        assertEquals(0.0, flat.gradeKwh!!, 1e-9)
+        assertEquals(10_000.0 * flat.distanceKm, flat.speedSquaredKm!!, 1.0)
+        drive(601..1_200, climb = true)
+        val since = trip.snapshot(1_200_000L).since(flat)
+        assertEquals(16.7, since.distanceKm, 0.1)
+        assertEquals(600_000L, since.durationMs)
+        // 90 to 100 m of the climb: the last step waits for its ten metres.
+        assertEquals(RouteGrade.stepKwh(100.0, 16.7, 100.0), since.gradeKwh!!, 0.06)
+    }
+
+    @Test fun `holding a motorway pace is smooth driving, not a missing measurement`() {
+        val steady = EcoScore.of(summary(slowed = 5.0, slowedFirm = 0.0, gained = 5.0, gainedFirm = 0.0, fastKm = 9.0), null)!!
+        assertEquals(100, steady.anticipation)
+        assertEquals(100, steady.smoothness)
+    }
 }

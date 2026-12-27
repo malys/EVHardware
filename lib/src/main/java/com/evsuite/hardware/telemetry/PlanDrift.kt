@@ -79,6 +79,15 @@ object PlanDrift {
         val reservePercent: Double,
     )
 
+    /**
+     * The road as [RouteForecast] costs it, where it is known stretch by stretch. Without it the
+     * rest is priced like the part behind, which on 2026-12-27 would have promised 39 % after a
+     * flat start for a drive that ended uphill at 8 %.
+     *
+     * @param plannedSpentPercent what the part behind was expected to cost.
+     */
+    data class Road(val plannedSpentPercent: Double, val arrival: RouteForecast.Arrival)
+
     /** Why there is nothing to say, kept apart because the reasons read differently. */
     enum class Reason {
         /** Nothing was chosen, or it was forgotten. */
@@ -138,6 +147,7 @@ object PlanDrift {
         drivenKm: Double?,
         socNowPercent: Double?,
         remainingKm: Double? = null,
+        road: Road? = null,
     ): Verdict {
         if (plan == null || !plan.legKm.isFinite() || plan.legKm <= 0.0) {
             return Verdict.Unavailable(Reason.NO_PLAN)
@@ -169,12 +179,13 @@ object PlanDrift {
         val observedBand =
             (SOC_RESOLUTION_PERCENT + observed * ODOMETER_RESOLUTION_KM) / drivenKm
 
-        val arrival = socNowPercent - observed * remaining
-        val band = observedBand * remaining
+        val arrival = road?.arrival?.percent ?: (socNowPercent - observed * remaining)
+        val band = road?.arrival?.bandPercent ?: (observedBand * remaining)
         val reading = Reading(drivenKm, remaining, observed, arrival, band)
 
+        val planned = road?.let { it.plannedSpentPercent / drivenKm } ?: plan.plannedRatePercentPerKm
         val outsideBand =
-            observed - plan.plannedRatePercentPerKm >
+            observed - planned >
                 plan.plannedUncertaintyPercentPerKm + observedBand
         val shortfall = plan.reservePercent - (arrival - band)
         return if (outsideBand && shortfall > 0.0) {

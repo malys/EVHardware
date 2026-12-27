@@ -3,6 +3,7 @@ package com.evsuite.hardware.telemetry
 import com.evsuite.hardware.BatteryPowerEvidence
 import com.evsuite.hardware.CarPropertyEvidence
 import com.evsuite.hardware.VehicleSpeedEvidence
+import com.evsuite.hardware.telemetry.model.SocConsumptionFitter
 
 data class EnergyTripSummary(
     val startedAtMs: Long,
@@ -65,7 +66,44 @@ data class EnergyTripSummary(
      */
     val brakingDemandKwh: Double? = null,
     val brakingRecoveredKwh: Double? = null,
+    /** Net battery cost of the climbs and descents ([GradeMeter]); null where no height was read. */
+    val gradeKwh: Double? = null,
+    /**
+     * Mean speed squared × km, summed over stretches of [SocConsumptionFitter.MIN_SEGMENT_KM]:
+     * what the air cost over a drive that mixed roads. The trip's mean speed squared is lower,
+     * and a town leg before a motorway one read as heavy driving for it.
+     */
+    val speedSquaredKm: Double? = null,
 ) {
+    /**
+     * What was driven since [earlier], a snapshot of this same recording. The rest of the fields
+     * (drive mode, evidence) stay the recording's own.
+     */
+    fun since(earlier: EnergyTripSummary): EnergyTripSummary = copy(
+        startedAtMs = earlier.endedAtMs,
+        durationMs = durationMs - earlier.durationMs,
+        distanceKm = distanceKm - earlier.distanceKm,
+        startSocPercent = earlier.endSocPercent,
+        consumedKwh = less(consumedKwh, earlier.consumedKwh),
+        regeneratedKwh = less(regeneratedKwh, earlier.regeneratedKwh),
+        movingMs = movingMs?.minus(earlier.movingMs ?: 0L),
+        harshMs = harshMs?.minus(earlier.harshMs ?: 0L),
+        harshAccelerations = harshAccelerations?.minus(earlier.harshAccelerations ?: 0),
+        harshBrakings = harshBrakings?.minus(earlier.harshBrakings ?: 0),
+        slowedKmh = less(slowedKmh, earlier.slowedKmh),
+        slowedFirmKmh = less(slowedFirmKmh, earlier.slowedFirmKmh),
+        gainedKmh = less(gainedKmh, earlier.gainedKmh),
+        gainedFirmKmh = less(gainedFirmKmh, earlier.gainedFirmKmh),
+        fastKm = less(fastKm, earlier.fastKm),
+        fastExcessKmhKm = less(fastExcessKmhKm, earlier.fastExcessKmhKm),
+        brakingDemandKwh = less(brakingDemandKwh, earlier.brakingDemandKwh),
+        brakingRecoveredKwh = less(brakingRecoveredKwh, earlier.brakingRecoveredKwh),
+        gradeKwh = less(gradeKwh, earlier.gradeKwh),
+        speedSquaredKm = less(speedSquaredKm, earlier.speedSquaredKm),
+    )
+
+    private fun less(now: Double?, before: Double?): Double? = now?.minus(before ?: 0.0)
+
     /**
      * The distance, only when the conversion behind it is the one believed correct today.
      *
@@ -125,6 +163,10 @@ class EnergyTripAccumulator(
     private var brakingDemandKwh = 0.0
     private var brakingRecoveredKwh = 0.0
     private var hasBrakingInterval = false
+    private val grade = GradeMeter()
+    private var speedSquaredKm = 0.0
+    private var stretchKm = 0.0
+    private var stretchHours = 0.0
 
     fun add(sample: EnergySnapshot) {
         track.add(sample)
@@ -140,7 +182,16 @@ class EnergyTripAccumulator(
         val hours = gapMs / 3_600_000.0
         if (previous.speedKmh != null && sample.speedKmh != null) {
             hasSpeedInterval = true
-            distanceKm += ((previous.speedKmh + sample.speedKmh) / 2.0) * hours
+            val km = ((previous.speedKmh + sample.speedKmh) / 2.0) * hours
+            distanceKm += km
+            grade.add(km, hours, sample.altitudeMetres?.toDouble())
+            stretchKm += km
+            stretchHours += hours
+            if (stretchKm >= SocConsumptionFitter.MIN_SEGMENT_KM) {
+                speedSquaredKm += openStretch()
+                stretchKm = 0.0
+                stretchHours = 0.0
+            }
         }
         countStyle(previous, sample, gapMs, slopeMs2)
         if (previous.batteryPowerKw != null && sample.batteryPowerKw != null) {
@@ -213,8 +264,7 @@ class EnergyTripAccumulator(
         val vMean = (v1 + v2) / 2.0
         val seconds = gapMs / 1000.0
         val kineticJ = 0.5 * RouteGrade.MASS_KG * (v1 * v1 - v2 * v2)
-        val roadLoadJ = (ROLLING_COEFFICIENT * RouteGrade.MASS_KG * RouteGrade.GRAVITY_M_PER_S2 * vMean +
-            0.5 * AIR_DENSITY_KG_M3 * DRAG_AREA_M2 * vMean * vMean * vMean) * seconds
+        val roadLoadJ = RouteGrade.roadLoadN(vMean) * vMean * seconds
         brakingDemandKwh += (kineticJ - roadLoadJ).coerceAtLeast(0.0) / JOULES_PER_KWH
         val meanKw = (fromKw + toKw) / 2.0
         if (meanKw < 0.0) brakingRecoveredKwh += -meanKw * gapMs / MS_PER_HOUR
@@ -248,7 +298,13 @@ class EnergyTripAccumulator(
         fastExcessKmhKm = fastExcessKmhKm.takeIf { hasSpeedInterval },
         brakingDemandKwh = brakingDemandKwh.takeIf { hasBrakingInterval },
         brakingRecoveredKwh = brakingRecoveredKwh.takeIf { hasBrakingInterval },
+        gradeKwh = grade.kwh,
+        speedSquaredKm = (speedSquaredKm + openStretch()).takeIf { hasSpeedInterval },
     )
+
+    /** The stretch still being driven, on its own mean speed so far. */
+    private fun openStretch(): Double =
+        if (stretchHours > 0.0) stretchKm / stretchHours * (stretchKm / stretchHours) * stretchKm else 0.0
 
     /**
      * A trip that started before the head unit's clock was set (it boots on its factory date and
@@ -268,16 +324,6 @@ class EnergyTripAccumulator(
 
         const val MS_PER_HOUR = 3_600_000.0
         const val JOULES_PER_KWH = 3_600_000.0
-
-        /**
-         * MG4 road load, from the specification rather than this car (see `AGENTS.md` on
-         * specification references): Cd 0,287 on about 2,33 m² of frontal area, and a rolling
-         * coefficient typical of low-resistance tyres. Calibration knobs: the power model's own
-         * aerodynamic fit is still refused on SWI68, and would replace them once it is ready.
-         */
-        const val DRAG_AREA_M2 = 0.67
-        const val ROLLING_COEFFICIENT = 0.010
-        const val AIR_DENSITY_KG_M3 = 1.2
     }
 }
 

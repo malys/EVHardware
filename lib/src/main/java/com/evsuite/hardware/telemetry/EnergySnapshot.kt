@@ -46,6 +46,14 @@ data class EnergySnapshot(
      */
     val driveModeRaw: Int? = null,
     val regenLevelRaw: Int? = null,
+    /**
+     * Where the car is, from a receiver the app owns: the vehicle publishes neither. The height
+     * is what a climb costs; the place is in hundredths of a degree, about a kilometre, which is
+     * enough to know a road again ([KnownRoutes]) and too coarse to name an address.
+     */
+    val altitudeMetres: Float? = null,
+    val latE2: Int? = null,
+    val lonE2: Int? = null,
 ) {
     val hasVehicleData: Boolean
         get() = socPercent != null || rangeKm != null || speedKmh != null ||

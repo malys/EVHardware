@@ -218,10 +218,13 @@ class EcoDrivingMonitor(
         val temp = outsideTempCelsius?.toDouble()
             ?: return refuse(UnavailableReason.SIGNAL_ABSENT, advice, meanSpeedKmh)
         val expected = model.predict(meanSpeedKmh, temp)
-        val expectedValue = expected.value
+        val flat = expected.value
             ?: return refuse(
                 expected.reason ?: UnavailableReason.MODEL_NOT_TRAINED, advice, meanSpeedKmh
             )
+        val expectedValue = flat + roadPercentPer100Km(model, trip, distanceKm, meanSpeedKmh, kwhPerSocPercent)
+        // Downhill all the way: like a drive that netted energy back, nothing to judge.
+        if (expectedValue <= 0.0) return refuse(UnavailableReason.INSUFFICIENT_SAMPLES, advice, meanSpeedKmh)
 
         val observed = drop / distanceKm * PER_100_KM
         // Compared against the fit's *own* band rather than a threshold invented here: a fit with
@@ -250,6 +253,28 @@ class EcoDrivingMonitor(
             meanSpeedKmh = meanSpeedKmh,
             advice = advice,
         )
+    }
+
+    /**
+     * What this road costs beyond a flat one driven at the trip's mean speed: the mix of speeds
+     * that mean hides, and the climb. Neither is the driver's doing, so the expectation carries
+     * them and the verdict does not. The wind shows in no signal and stays in the verdict.
+     */
+    private fun roadPercentPer100Km(
+        model: SocConsumptionModel,
+        trip: EnergyTripSummary,
+        distanceKm: Double,
+        meanSpeedKmh: Double,
+        kwhPerSocPercent: Double?,
+    ): Double {
+        val mix = trip.speedSquaredKm?.let {
+            model.aeroPercentPer100KmPerSpeedSquared *
+                (it / distanceKm - meanSpeedKmh * meanSpeedKmh).coerceAtLeast(0.0)
+        } ?: 0.0
+        val gradeKwh = trip.gradeKwh
+        val grade = if (gradeKwh == null || kwhPerSocPercent == null) 0.0
+        else gradeKwh / kwhPerSocPercent / distanceKm * PER_100_KM
+        return mix + grade
     }
 
     private fun refuse(
@@ -410,8 +435,11 @@ class EcoDrivingMonitor(
         /** Under this share, saying anything would be nagging about noise. */
         const val MIN_HARSH_SHARE_PERCENT = 12.0
 
-        /** Motorway, where the square term is worth more than everything else on this list. */
-        const val CRUISE_MIN_KMH = 95.0
+        /**
+         * Above the pace [EcoScore] gives full marks for. At 95 the coach told a driver holding
+         * 107 on a motorway to do 97, five times in one drive (2026-12-27).
+         */
+        const val CRUISE_MIN_KMH = EcoScore.CRUISE_KMH
 
         /** The step the advice proposes: large enough to matter, small enough to be plausible. */
         const val CRUISE_STEP_KMH = 10.0

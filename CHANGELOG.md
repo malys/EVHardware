@@ -6,6 +6,39 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Known roads (CP-101).** `KnownRoutes` finds a road driven before — by coarse place, direction,
+  distance left and pace, or by its speed profile for drives without places — and
+  `RouteForecast` prices the rest of it from what it cost, where it cost it. `KnownRouteStore`
+  keeps up to 120 roads of 30 km or more in a plain-text file, apart from the bounded trip history.
+  Full, it drops the oldest drive of the road driven most, never the yearly one.
+  `KnownRoutes.likeToday` prefers past drives within 10 °C of today.
+- **A purged track leaves its lesson (CP-101).** Before `EnergyTripHistoryStore` drops a sample track,
+  its distance, speed, temperature and charge segments go into `StoredTrip.segments`, and
+  `SocConsumptionFitter` keeps learning from them: a winter still counts in summer.
+  `SocConsumptionFitter.fitWithout` judges each trip on the others, reading the tracks once.
+- `EnergySnapshot`: `altitudeMetres`, `latE2`, `lonE2`, for an app that owns a receiver. Places are
+  hundredths of a degree (about 1 km); a stored track carries one only where it changes.
+- `GradeMeter` and `RouteGrade.stepKwh`: the battery cost of climbs and descents, height by
+  height. `EnergyTripSummary` gains `gradeKwh`, `speedSquaredKm` and `since(earlier)`.
+- `PlanDrift.check` takes a `Road` costed stretch by stretch, so a climb at the end of the plan is
+  no longer priced like the flat start.
+
+### Changed
+
+- **Trip history: 1,000 trips and 3 MiB** instead of 200 and 2 MiB, more than a year at the owner's
+  pace. `EnergyTripHistoryStore.MAX_TRIPS` and `MAX_BYTES` are public for the exporters.
+- **Eco efficiency no longer blames the road.** The expectation carries the climb and the mix of
+  speeds the trip's mean hides.
+- **Eco score on a motorway.** Holding the pace counts as full anticipation and smoothness instead
+  of no measurement. The cruise advice starts above 110 km/h, the pace the score calls free, not 95.
+
+### Fixed
+
+- `TripJoin` kept none of the CP-099 measurements: a drive joined after a short stop lost its speed
+  and regeneration parts.
+
 ## [1.28.0] - 2026-12-23
 
 ### Added

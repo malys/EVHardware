@@ -61,4 +61,31 @@ class RouteGradeTest {
         val large = RouteGrade.of(1000.0, 0.0, pack)!!
         assertTrue(small.percent > large.percent)
     }
+
+    @Test
+    fun `a gentle descent gives the climb back, a steep one only its regeneration`() {
+        val up = RouteGrade.stepKwh(100.0, 10.0, 100.0)
+        assertEquals(-up, RouteGrade.stepKwh(-100.0, 10.0, 100.0), 1e-9)
+        val steep = RouteGrade.stepKwh(-100.0, 1.0, 50.0)
+        assertTrue(steep < 0.0 && -steep < up * 0.9)
+    }
+
+    @Test
+    fun `the meter counts climbs, not the receiver's wobble or a fix that jumped`() {
+        val meter = GradeMeter()
+        assertNull(meter.kwh)
+        meter.add(1.0, 0.01, null)
+        assertNull(meter.kwh)
+        meter.add(1.0, 0.01, 100.0)
+        listOf(104.0, 97.0, 108.0).forEach { meter.add(1.0, 0.01, it) }
+        assertEquals(0.0, meter.kwh!!, 1e-9)
+        // 400 m in a hundred metres of road.
+        GradeMeter().apply {
+            add(0.0, 0.0, 100.0)
+            add(0.1, 0.001, 500.0)
+            assertEquals(0.0, kwh!!, 1e-9)
+        }
+        meter.add(1.0, 0.01, 200.0)
+        assertEquals(RouteGrade.stepKwh(100.0, 4.0, 100.0), meter.kwh!!, 1e-9)
+    }
 }
