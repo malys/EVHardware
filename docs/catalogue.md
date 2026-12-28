@@ -171,11 +171,11 @@ A reading the car does not answer makes the rule **not evaluable**: it does not 
 | Fan level | `SET_FAN_LEVEL` | 0…11 | — | SWI68, SWI165, SWI69, SWI131, SWI132 |
 | Windscreen defroster | `SET_FRONT_DEFROST` | on / off | — | SWI68, SWI165, SWI69, SWI131, SWI132 |
 | Rear window defroster | `SET_REAR_DEFROST` | on / off | — | SWI68, SWI165, SWI69, SWI131, SWI132 |
-| All windows ⚠️ | `SET_WINDOWS` | Closed, Open | yes | SWI68, SWI165 |
-| Driver window ⚠️ | `SET_WINDOW_DRIVER` | Closed, Open | yes | SWI68, SWI165 |
-| Passenger window ⚠️ | `SET_WINDOW_PASSENGER` | Closed, Open | yes | SWI68, SWI165 |
-| Rear left window ⚠️ | `SET_WINDOW_REAR_LEFT` | Closed, Open | yes | SWI68, SWI165 |
-| Rear right window ⚠️ | `SET_WINDOW_REAR_RIGHT` | Closed, Open | yes | SWI68, SWI165 |
+| All windows ⚠️ | `SET_WINDOWS` | Closed, Vent (10 %), 25 % open, Half open, 75 % open, Open | yes | SWI68, SWI165 |
+| Driver window ⚠️ | `SET_WINDOW_DRIVER` | Closed, Vent (10 %), 25 % open, Half open, 75 % open, Open | yes | SWI68, SWI165 |
+| Passenger window ⚠️ | `SET_WINDOW_PASSENGER` | Closed, Vent (10 %), 25 % open, Half open, 75 % open, Open | yes | SWI68, SWI165 |
+| Rear left window ⚠️ | `SET_WINDOW_REAR_LEFT` | Closed, Vent (10 %), 25 % open, Half open, 75 % open, Open | yes | SWI68, SWI165 |
+| Rear right window ⚠️ | `SET_WINDOW_REAR_RIGHT` | Closed, Vent (10 %), 25 % open, Half open, 75 % open, Open | yes | SWI68, SWI165 |
 | Door locks | `SET_DOOR_LOCK` | on / off | — | SWI68, SWI165 |
 
 ### Energy
@@ -252,8 +252,8 @@ A reading the car does not answer makes the rule **not evaluable**: it does not 
 | Set a variable (true/false) | `SET_VARIABLE_FLAG` | a variable name, true or false | — | any |
 | Set a variable (number) | `SET_VARIABLE_NUMBER` | a variable name and a number | — | any |
 | Set the driver | `SET_DRIVER` | free text | — | any |
-| MG4-360 camera | `SET_360_OEM_EXCLUSIVE` | OEM 360 takeover on / off, digital rear-view mirror on / off, cluster rear view normal / wide, dashcam continuous start / stop, release / resume cameras, save dashcam event, parking snapshot | — | any |
-| Radio Dash (MG4Radio) on / off | `SET_RADIO_DASH_ENABLED` | on / off (only an app carrying `radiodash.version`; on SWI69 "off" leaves no radio app) | — | any |
+| MG4-360 camera | `SET_360_OEM_EXCLUSIVE` | Take the cameras from the OEM 360, Give the cameras back to the OEM 360, Digital rear-view mirror on, Digital rear-view mirror off, Rear view on the cluster: normal, Rear view on the cluster: wide, Dashcam: start continuous recording, Dashcam: stop continuous recording, Release the cameras, Resume the cameras, Save a dashcam event, Take a parking snapshot | — | any |
+| Radio Dash (MG4Radio) on/off | `SET_RADIO_DASH_ENABLED` | on / off | — | any |
 | Media control | `MEDIA_CONTROL` | Play / pause, Next track, Previous track | — | any |
 | Bluetooth | `SET_BLUETOOTH` | on / off | — | any |
 | Wi-Fi | `SET_WIFI` | on / off | — | any |
