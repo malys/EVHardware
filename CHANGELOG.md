@@ -8,6 +8,8 @@ All notable changes to this project are documented here. Format follows
 
 ### Added
 
+- **A reserve of its own for a charging stop (CP-102).** `ChargeStopPlan.chain` takes
+  `stopReservePercent`; left out, stops use the arrival's reserve as before.
 - **Known roads (CP-101).** `KnownRoutes` finds a road driven before — by coarse place, direction,
   distance left and pace, or by its speed profile for drives without places — and
   `RouteForecast` prices the rest of it from what it cost, where it cost it. `KnownRouteStore`

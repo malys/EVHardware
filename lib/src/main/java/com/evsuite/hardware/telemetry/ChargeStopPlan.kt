@@ -161,9 +161,12 @@ object ChargeStopPlan {
      * figure the driver declares, because how long they plug in is theirs and modelling it would
      * be inventing a number this app cannot measure.
      *
+     * @param reservePercent the charge the driver wants left at the destination.
      * @param departurePercent the charge each stop is planned to leave with.
      * @param maxLegs how many driving legs may be planned before the trip is refused as one this
      *   screen should not be answering. The refusal itself is appended as a further leg.
+     * @param stopReservePercent the charge to reach a stop with: a charger can be broken or taken,
+     *   where a destination with a plug at home cannot, so the two are not the same risk.
      */
     fun chain(
         socPercent: Double?,
@@ -173,6 +176,7 @@ object ChargeStopPlan {
         grade: RouteGrade.Cost? = null,
         departurePercent: Double = DEFAULT_DEPARTURE_PERCENT,
         maxLegs: Int = MAX_LEGS,
+        stopReservePercent: Double = reservePercent,
     ): Chain {
         // The refusals that are about the trip rather than about a leg of it. One leg holding
         // them keeps the shape of the answer the same whatever went wrong.
@@ -191,7 +195,9 @@ object ChargeStopPlan {
         var startKm = 0.0
         var socAtStart: Double = socPercent
         while (legs.size < maxLegs) {
-            val step = leg(socAtStart, totalKm - startKm, effective, reservePercent, true)
+            val step = leg(
+                socAtStart, totalKm - startKm, effective, reservePercent, true, stopReservePercent,
+            )
             if (step !is Plan.Stop) {
                 // NoStop ends at the destination; a refusal ends where the driver would be
                 // standing when the plan stopped being one.
@@ -226,6 +232,7 @@ object ChargeStopPlan {
         effective: SocRate,
         reservePercent: Double,
         bandOverLeg: Boolean,
+        stopReservePercent: Double = reservePercent,
     ): Plan {
         val spendable = socPercent - reservePercent
         val needed = effective.percentPerKm * routeKm
@@ -243,13 +250,14 @@ object ChargeStopPlan {
         // band. Being told to charge earlier than strictly necessary is a cost of minutes;
         // being told to charge later is a cost of a tow truck.
         val worstRate = effective.percentPerKm + effective.uncertaintyPercentPerKm
-        val reachKm = (spendable / worstRate).coerceAtLeast(0.0)
+        val beforeStop = socPercent - stopReservePercent
+        val reachKm = (beforeStop / worstRate).coerceAtLeast(0.0)
         val band =
             2.0 * effective.uncertaintyPercentPerKm * (if (bandOverLeg) reachKm else routeKm)
         if (band > MAX_BAND_PERCENT) return Plan.Refused(Reason.BAND_TOO_WIDE)
         val bestRate =
             (effective.percentPerKm - effective.uncertaintyPercentPerKm).coerceAtLeast(1e-6)
-        val optimisticKm = spendable / bestRate
+        val optimisticKm = beforeStop / bestRate
         return Plan.Stop(
             afterKm = reachKm,
             bandKm = (optimisticKm - reachKm).coerceAtLeast(0.0),

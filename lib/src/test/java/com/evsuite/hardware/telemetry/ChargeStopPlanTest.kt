@@ -214,4 +214,20 @@ class ChargeStopPlanTest {
             ChargeStopPlan.chain(80.0, 100.0, null).refusal,
         )
     }
+
+    @Test
+    fun `home may be reached low while a stop keeps its own margin`() {
+        // 80 % at 0.3 %/km: 245 km leaves 6.5 %, fine at home and not worth a stop.
+        val home = ChargeStopPlan.chain(
+            80.0, 245.0, rate(0.3, 0.01), reservePercent = 5.0, stopReservePercent = 15.0,
+        )
+        assertEquals(6.5, home.arrival!!.arrivalPercent, 1e-9)
+        assertTrue(home.stops.isEmpty())
+
+        // Further, a stop is needed, and it falls where 15 % is left at the worst rate, not 5 %.
+        val far = ChargeStopPlan.chain(
+            80.0, 400.0, rate(0.3, 0.01), reservePercent = 5.0, stopReservePercent = 15.0,
+        )
+        assertEquals((80.0 - 15.0) / 0.31, far.stops.single().endKm, 1e-9)
+    }
 }
