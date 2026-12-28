@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format follows
 
 ### Added
 
+- **State of health by month.** `StateOfHealthEstimator.monthly` measures the usable capacity of
+  each local month, one figure per energy source, and `MonthlyHealthStore` keeps the months the
+  bounded battery ledger has already dropped (`monthly-health.txt`, plain text).
 - **A reserve of its own for a charging stop (CP-102).** `ChargeStopPlan.chain` takes
   `stopReservePercent`; left out, stops use the arrival's reserve as before.
 - **Known roads (CP-101).** `KnownRoutes` finds a road driven before — by coarse place, direction,

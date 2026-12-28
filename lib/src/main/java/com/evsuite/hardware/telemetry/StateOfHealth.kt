@@ -1,5 +1,8 @@
 package com.evsuite.hardware.telemetry
 
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -130,6 +133,26 @@ class StateOfHealthEstimator(
             summarise(bySource.first { it.isNotEmpty() }, cold, usableCapacityKwhWhenNew),
         )
     }
+
+    /**
+     * Every month [entries] can measure, one figure per source, by the month a discharge ended in.
+     * One discharge is enough: the band says what it is worth, and cold ones stay out as above.
+     */
+    fun monthly(entries: List<BatteryLedgerEntry>, zone: ZoneId): List<MonthlyHealth> =
+        (windows(entries) + observedWindows(entries))
+            .filterNot { it.isColderThan(minTempCelsius) }
+            .groupBy { YearMonth.from(Instant.ofEpochMilli(it.endedAtMs).atZone(zone)) to it.source }
+            .map { (key, list) ->
+                // The capacity when new only scales the percentage, which is not kept.
+                val capacity = summarise(list, cold = 0, usableCapacityKwhWhenNew = 100.0).usableCapacityKwh
+                MonthlyHealth(
+                    month = key.first,
+                    source = key.second,
+                    usableCapacityKwh = checkNotNull(capacity.value),
+                    bandKwh = checkNotNull(capacity.uncertainty),
+                    windowCount = list.size,
+                )
+            }
 
     private fun summarise(
         chosen: List<SohWindow>,
