@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Added
 
+- **Stops placed on the road's own curve (CP-103).** `ChargeStopPlan.chain` takes a `SocCurve`: a
+  stop falls where the charge runs out on this road, and a col the charge cannot climb needs one
+  even when the descent would pay it back. `ChargeStopPlan.reachKm` is public. Without a curve,
+  plans are unchanged.
 - **State of health by month.** `StateOfHealthEstimator.monthly` measures the usable capacity of
   each local month, one figure per energy source, and `MonthlyHealthStore` keeps the months the
   bounded battery ledger has already dropped (`monthly-health.txt`, plain text).

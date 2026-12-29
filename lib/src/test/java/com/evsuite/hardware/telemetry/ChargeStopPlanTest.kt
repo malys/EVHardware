@@ -230,4 +230,51 @@ class ChargeStopPlanTest {
         )
         assertEquals((80.0 - 15.0) / 0.31, far.stops.single().endKm, 1e-9)
     }
+
+    private fun curve(vararg points: Pair<Double, Double>) =
+        SocCurve(points.map { it.first }, points.map { it.second })
+
+    @Test
+    fun `a level curve plans what the average rate plans`() {
+        val rate = rate(0.3, 0.03)
+        val plain = ChargeStopPlan.chain(80.0, 500.0, rate, stopReservePercent = 15.0)
+        val onCurve = ChargeStopPlan.chain(
+            80.0, 500.0, rate, stopReservePercent = 15.0, curve = curve(0.0 to 0.0, 250.0 to 75.0, 500.0 to 150.0),
+        )
+        assertEquals(plain.legs.size, onCurve.legs.size)
+        plain.legs.zip(onCurve.legs).forEach { (a, b) ->
+            assertEquals(a.endKm, b.endKm, 1e-6)
+            assertEquals(a.isStop, b.isStop)
+        }
+        assertEquals(plain.arrival!!.arrivalPercent, onCurve.arrival!!.arrivalPercent, 1e-6)
+    }
+
+    @Test
+    fun `the same climb moves the stop by where it is`() {
+        // 90 % over 300 km either way: 0.5 %/km on 100 km of climb, 0.2 on the 200 others.
+        val rate = rate(0.3, 0.01)
+        fun stopKm(curve: SocCurve?) =
+            ChargeStopPlan.chain(70.0, 300.0, rate, curve = curve).stops.first().endKm
+        val early = stopKm(curve(0.0 to 0.0, 100.0 to 50.0, 300.0 to 90.0))
+        val late = stopKm(curve(0.0 to 0.0, 200.0 to 40.0, 300.0 to 90.0))
+        val average = stopKm(null)
+        assertTrue("early $early average $average late $late", early < average && average < late)
+    }
+
+    @Test
+    fun `a col the charge cannot climb needs a stop even when the descent pays it back`() {
+        val overTheTop = curve(0.0 to 0.0, 50.0 to 45.0, 100.0 to 25.0)
+        val chain = ChargeStopPlan.chain(50.0, 100.0, rate(0.25, 0.01), curve = overTheTop)
+        assertTrue(chain.legs.first().isStop)
+        assertTrue(chain.legs.first().endKm < 50.0)
+    }
+
+    @Test
+    fun `a curve about another road is ignored`() {
+        val rate = rate(0.3, 0.01)
+        assertEquals(
+            ChargeStopPlan.chain(70.0, 300.0, rate),
+            ChargeStopPlan.chain(70.0, 300.0, rate, curve = curve(0.0 to 0.0, 200.0 to 90.0)),
+        )
+    }
 }

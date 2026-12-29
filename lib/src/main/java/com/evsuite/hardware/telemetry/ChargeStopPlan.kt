@@ -53,6 +53,9 @@ object ChargeStopPlan {
     /** Under this a leg is not a drive, it is the same leg again. */
     const val MIN_LEG_KM = 1.0
 
+    /** A curve about a road longer or shorter than this is not about this road. */
+    private const val CURVE_SLACK_KM = 1.0
+
     sealed interface Plan {
         /** The route completes with the reserve intact. */
         data class NoStop(
@@ -167,6 +170,11 @@ object ChargeStopPlan {
      *   screen should not be answering. The refusal itself is appended as a further leg.
      * @param stopReservePercent the charge to reach a stop with: a charger can be broken or taken,
      *   where a destination with a plug at home cannot, so the two are not the same risk.
+     * @param curve where along the road the charge goes, climb included, its total being what
+     *   [rate] and [grade] make of the whole road. With it a stop falls where the charge runs out
+     *   on this road: a col at the end no longer brings the first stop forward, and one at the
+     *   start no longer leaves it too far. Null, or about another length of road, plans on the
+     *   average rate as before.
      */
     fun chain(
         socPercent: Double?,
@@ -177,6 +185,7 @@ object ChargeStopPlan {
         departurePercent: Double = DEFAULT_DEPARTURE_PERCENT,
         maxLegs: Int = MAX_LEGS,
         stopReservePercent: Double = reservePercent,
+        curve: SocCurve? = null,
     ): Chain {
         // The refusals that are about the trip rather than about a leg of it. One leg holding
         // them keeps the shape of the answer the same whatever went wrong.
@@ -191,13 +200,16 @@ object ChargeStopPlan {
         val totalKm: Double = routeKm
         val effective = effectiveRate(rate, totalKm, grade)
         val leaveWith = departurePercent.coerceIn(0.0, 100.0)
+        val road = curve?.takeIf { abs(it.totalKm - totalKm) <= CURVE_SLACK_KM }
         val legs = ArrayList<Leg>()
         var startKm = 0.0
         var socAtStart: Double = socPercent
         while (legs.size < maxLegs) {
-            val step = leg(
-                socAtStart, totalKm - startKm, effective, reservePercent, true, stopReservePercent,
-            )
+            val step = if (road != null) {
+                legOn(road, startKm, socAtStart, effective, reservePercent, stopReservePercent)
+            } else {
+                leg(socAtStart, totalKm - startKm, effective, reservePercent, true, stopReservePercent)
+            }
             if (step !is Plan.Stop) {
                 // NoStop ends at the destination; a refusal ends where the driver would be
                 // standing when the plan stopped being one.
@@ -266,6 +278,84 @@ object ChargeStopPlan {
         )
     }
 
+    /** [leg] on a road whose cost is known where it is spent. */
+    private fun legOn(
+        curve: SocCurve,
+        startKm: Double,
+        socPercent: Double,
+        effective: SocRate,
+        reservePercent: Double,
+        stopReservePercent: Double,
+    ): Plan {
+        val leftKm = curve.totalKm - startKm
+        val atStart = curve.at(startKm)
+        val needed = curve.totalPercent - atStart
+        // The top of a col can cost more than the arrival behind it: the descent gives charge
+        // back only to a car that got over.
+        val dearest = curve.km.indices.filter { curve.km[it] > startKm }
+            .maxOfOrNull { curve.percent[it] - atStart } ?: needed
+        val spendable = socPercent - reservePercent
+        if (spendable >= maxOf(needed, dearest)) {
+            val band = 2.0 * margin(needed, leftKm, effective)
+            if (band > MAX_BAND_PERCENT) return Plan.Refused(Reason.BAND_TOO_WIDE)
+            return Plan.NoStop(
+                arrivalPercent = socPercent - needed,
+                marginPercent = spendable - needed,
+                bandPercent = band,
+            )
+        }
+        val beforeStop = socPercent - stopReservePercent
+        val reachKm = reachKm(curve, startKm, beforeStop, effective) - startKm
+        val band = 2.0 * margin(curve.at(startKm + reachKm) - atStart, reachKm, effective)
+        if (band > MAX_BAND_PERCENT) return Plan.Refused(Reason.BAND_TOO_WIDE)
+        val optimisticKm = crossing(curve, startKm, beforeStop, effective, -1.0) - startKm
+        return Plan.Stop(
+            afterKm = reachKm,
+            bandKm = (optimisticKm - reachKm).coerceAtLeast(0.0),
+            shortfallKm = leftKm - reachKm,
+            bandPercent = band,
+        )
+    }
+
+    /**
+     * How far along [curve] a car leaving [startKm] with [spendablePercent] to spend gets, at the
+     * top of the band; the end of the road when it covers it.
+     */
+    fun reachKm(curve: SocCurve, startKm: Double, spendablePercent: Double, effective: SocRate): Double =
+        crossing(curve, startKm, spendablePercent, effective, 1.0)
+
+    /** The first place where the cost, [side] margins away, exceeds [spendablePercent]. */
+    private fun crossing(
+        curve: SocCurve,
+        startKm: Double,
+        spendablePercent: Double,
+        effective: SocRate,
+        side: Double,
+    ): Double {
+        if (spendablePercent <= 0.0) return startKm
+        val atStart = curve.at(startKm)
+        var beforeKm = startKm
+        var before = 0.0
+        for (index in curve.km.indices) {
+            val km = curve.km[index]
+            if (km <= startKm) continue
+            val cost = curve.percent[index] - atStart
+            val here = cost + side * margin(cost, km - startKm, effective)
+            if (here > spendablePercent) {
+                return beforeKm + (km - beforeKm) * (spendablePercent - before) / (here - before)
+            }
+            beforeKm = km
+            before = here
+        }
+        return curve.totalKm
+    }
+
+    /** Half-width of the band on [cost]: by the distance or by the charge, the wider of the two. */
+    private fun margin(cost: Double, km: Double, effective: SocRate): Double = maxOf(
+        effective.uncertaintyPercentPerKm * km,
+        abs(cost) * effective.uncertaintyPercentPerKm / effective.percentPerKm,
+    )
+
     private fun refusal(reason: Reason) =
         Chain(listOf(Leg(0.0, 0.0, 0.0, Plan.Refused(reason))))
 
@@ -275,9 +365,8 @@ object ChargeStopPlan {
      *
      * The profile is a total and not a position: the col may be at kilometre 10 or at 400 and
      * this spreads it evenly over the route either way, which makes a stop before a late col
-     * slightly early and one after an early col slightly late. Early is the safe direction and
-     * the error is small next to the rate's own band; the upgrade, when a route needs it, is a
-     * per-segment profile rather than two cumulative numbers.
+     * slightly early and one after an early col slightly late. [chain] places its stops on the
+     * road's [SocCurve] when it is given one; this is what is left for a road without.
      *
      * Public because [PlanDrift] has to compare a drive against the rate the plan was actually
      * made with, and a second copy of this fold would drift away from the one that planned.
